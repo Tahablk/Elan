@@ -81,7 +81,10 @@ test("read-only sharing requires an unused code, filters private notes, and can 
     const { code } = await db.issueCode(viewer, "Ali");
     assert.equal(await db.share(a, old.code, "Mary"), false);
     assert.equal(await db.share(viewer, code, "Self"), false);
-    assert.deepEqual(await db.previewCode(a, code), { label: "Ali" });
+    assert.deepEqual(await db.previewCode(a, code), {
+      label: "Ali",
+      friend: false,
+    });
     assert.equal(await db.share(a, code, "Mary"), true);
     assert.equal(await db.share(stranger, code, "Extra"), false);
     const next = await db.issueCode(viewer, "Ali");

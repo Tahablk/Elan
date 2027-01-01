@@ -1,3 +1,4 @@
+import { Equipment, Slider } from "./Controls";
 import { useState, useRef, useEffect } from "react";
 import {
   api,
@@ -8,7 +9,7 @@ import {
   safety,
   useApp,
 } from "./ui";
-import { tr, week, type Profile } from "./data";
+import { tr, key, week, type Profile } from "./data";
 import {
   catalog,
   eligible,
@@ -24,7 +25,7 @@ export function Settings({ close }: { close: () => void }) {
   const [draft, set] = useState({ ...p }),
     [step, next] = useState(0),
     [extra, add] = useState(""),
-    [weights, setWeights] = useState(p.weights.join(" ")),
+    [weights, setWeights] = useState(p.weights),
     [notice, message] = useState("");
   const sample = useRef<Speaker | null>(null);
   useEffect(
@@ -59,15 +60,17 @@ export function Settings({ close }: { close: () => void }) {
     );
   }
   const custom = draft.gear.filter((g) => !(g in gear));
-  const parsed = weights.trim()
-    ? weights
-        .trim()
-        .split(/[ ;]+/)
-        .map((x) => Number(x.replace(",", ".")))
-    : [];
+  const parsed = weights;
   const valid = parsed.length <= 50 && parsed.every((w) => w > 0 && w <= 600);
   const fresh = {
     ...data,
+    measurements:
+      draft.weight && draft.weight !== p.weight
+        ? [
+            ...data.measurements.filter((m) => m.date !== key(new Date())),
+            { date: key(new Date()), weight: draft.weight },
+          ]
+        : data.measurements,
     profile: { ...draft, weights: parsed, setup: true },
     plans:
       JSON.stringify([
@@ -100,7 +103,22 @@ export function Settings({ close }: { close: () => void }) {
   async function remove(history: boolean) {
     if (!confirm(t(confirmDelete))) return;
     if (history) {
-      if (await save({ ...data, workouts: [], measurements: [] })) close();
+      if (
+        await save({
+          ...data,
+          workouts: [],
+          measurements: [],
+          checks: [],
+          assessmentDraft: null,
+          profile: {
+            ...p,
+            weight: null,
+            testedExercises: [],
+            routine: p.routine === "assessed" ? "custom" : p.routine,
+          },
+        })
+      )
+        close();
       return;
     }
     try {
@@ -115,11 +133,20 @@ export function Settings({ close }: { close: () => void }) {
       <div className="stack" dir={draft.lang === "ar" ? "rtl" : "ltr"}>
         {step === 0 && (
           <>
-            <p>
-              {t(
-                "Pour les adultes de 40 ans et plus. Le programme s’adapte à vos capacités, votre matériel et vos retours.|For adults 40 and up. Your plan adapts to your abilities, equipment and feedback.|للبالغين من عمر ٤٠ عاماً فما فوق. تتكيف الخطة مع قدراتك ومعداتك وتقييمك.",
-              )}
-            </p>
+            <div className="identity">
+              <div className="initial">
+                {draft.name.trim().charAt(0).toUpperCase() || "É"}
+              </div>
+              <div>
+                <h3>{draft.name || t("Mon profil|My profile|ملفي")}</h3>
+                <span>{t(goals[draft.goal])}</span>
+                <p>
+                  {draft.weight ? draft.weight + " kg · " : ""}
+                  {data.workouts.filter((w) => w.sets.length).length}{" "}
+                  {t("séances|workouts|جلسات")}
+                </p>
+              </div>
+            </div>
             <Languages
               language={draft.lang}
               change={(lang) =>
@@ -163,29 +190,68 @@ export function Settings({ close }: { close: () => void }) {
                 ))}
               </div>
             </fieldset>
-            <div className="columns">
-              {(["age", "height", "weight"] as const).map((field, i) => (
-                <label key={field}>
-                  {t(
-                    [
-                      "Âge *|Age *|العمر *",
-                      "Taille (cm) *|Height (cm) *|الطول (سم) *",
-                      "Poids (kg) *|Weight (kg) *|الوزن (كغ) *",
-                    ][i],
+            {(["age", "height"] as const).map((field) => {
+              const label = t(
+                field === "age"
+                  ? "Âge|Age|العمر"
+                  : "Taille (cm)|Height (cm)|الطول (سم)",
+              );
+              return (
+                <div key={field}>
+                  <label className="choice">
+                    <input
+                      type="checkbox"
+                      checked={draft[field] !== null}
+                      onChange={(e) =>
+                        update({
+                          [field]: e.target.checked
+                            ? field === "age"
+                              ? 50
+                              : 170
+                            : null,
+                        })
+                      }
+                    />
+                    {label} *
+                  </label>
+                  {draft[field] !== null && (
+                    <Slider
+                      label={label}
+                      value={draft[field]!}
+                      change={(n) => update({ [field]: n })}
+                      min={field === "age" ? 18 : 1}
+                      max={field === "age" ? 120 : 300}
+                    />
                   )}
-                  <input
-                    type="number"
-                    value={draft[field] || ""}
-                    onChange={(e) =>
-                      update({
-                        [field]:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      })
-                    }
-                  />
-                </label>
-              ))}
-            </div>
+                </div>
+              );
+            })}
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={draft.weight !== null}
+                onChange={() =>
+                  update({
+                    weight:
+                      draft.weight === null
+                        ? (data.measurements.at(-1)?.weight ?? 70)
+                        : null,
+                  })
+                }
+              />
+              {t("Suivre mon poids|Track my weight|تتبع وزني")}
+            </label>
+            {draft.weight !== null && (
+              <Slider
+                label={t("Poids (kg)|Body weight (kg)|الوزن (كغ)")}
+                value={draft.weight}
+                step={0.1}
+                min={1}
+                max={Math.max(200, draft.weight)}
+                change={(weight) => update({ weight })}
+                unit="kg"
+              />
+            )}
             <small>{t("* Facultatif|* Optional|* اختياري")}</small>
             <label>
               {t("Objectif|Goal|الهدف")}
@@ -237,6 +303,7 @@ export function Settings({ close }: { close: () => void }) {
                   {Math.round(draft.volume * 100)}%
                   <input
                     type="range"
+                    dir="ltr"
                     min="0"
                     max="1"
                     step=".05"
@@ -293,6 +360,25 @@ export function Settings({ close }: { close: () => void }) {
         )}
         {step === 1 && (
           <>
+            {draft.routine === "assessed" && (
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  checked
+                  onChange={() => update({ routine: "custom" })}
+                />
+                {t(
+                  "Programme personnalisé actif. Décochez pour revenir au planning libre.|Personalized plan active. Uncheck to return to a custom schedule.|البرنامج الشخصي نشط. أزل التحديد للعودة للجدول العادي.",
+                )}
+              </label>
+            )}
+            {draft.routine === "fourThree" && (
+              <p>
+                {t(
+                  "4 jours de renforcement et 3 de marche. Modifier les jours rétablit le planning libre.|4 strength days and 3 walks. Changing days restores a custom schedule.|٤ أيام قوة و٣ للمشي. تغيير الأيام يعيد الجدول العادي.",
+                )}
+              </p>
+            )}
             <h3>{t("Jours d’entraînement|Training days|أيام التدريب")}</h3>
             <div className="wrap">
               {week(new Date()).map((d) => (
@@ -301,6 +387,8 @@ export function Settings({ close }: { close: () => void }) {
                   aria-pressed={draft.days.includes(d.getDay())}
                   onClick={() =>
                     update({
+                      routine:
+                        draft.routine === "assessed" ? "assessed" : "custom",
                       days: draft.days.includes(d.getDay())
                         ? draft.days.filter((n) => n !== d.getDay())
                         : [...draft.days, d.getDay()],
@@ -349,16 +437,7 @@ export function Settings({ close }: { close: () => void }) {
               </button>
             </div>
             {draft.gear.includes("dumbbell") && (
-              <label>
-                {t(
-                  "Poids disponibles en kg, séparés par des espaces|Available weights in kg, separated by spaces|الأوزان بالكيلوغرام، افصل بينها بمسافات",
-                )}
-                <input
-                  placeholder="1 2 3.5"
-                  value={weights}
-                  onChange={(e) => setWeights(e.target.value)}
-                />
-              </label>
+              <Equipment values={weights} change={setWeights} />
             )}
             {!valid && (
               <p>{t("Vérifiez les poids|Check the weights|تحقق من الأوزان")}</p>
@@ -382,19 +461,22 @@ export function Settings({ close }: { close: () => void }) {
                   )}
                 </button>
               )}
-            <h3>
-              {t("Exercices à éviter|Exercises to avoid|تمارين يجب تجنبها")}
-            </h3>
-            {choices(
-              "avoid",
-              Object.fromEntries(catalog.map((e) => [e.id, e.name])),
-            )}
+            <details>
+              <summary>
+                {t("Mouvements à éviter|Movements to avoid|حركات أتجنبها")}
+              </summary>
+              {choices(
+                "avoid",
+                Object.fromEntries(catalog.map((e) => [e.id, e.name])),
+              )}
+            </details>
             <label>
               {t("Amplitude de détection|Tracking range|مدى التتبع")}
               <select
                 value={draft.range}
                 onChange={(e) => update({ range: +e.target.value })}
               >
+                <option value={0.85}>{t("Souple|Gentle|مرن")}</option>
                 <option value={1}>{t("Normale|Standard|عادي")}</option>
                 <option value={0.7}>{t("Réduite|Reduced|محدود")}</option>
               </select>

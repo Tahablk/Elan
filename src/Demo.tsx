@@ -35,7 +35,13 @@ function DemoView({
   );
   const timer = useRef(0);
   const ex = exercise(id);
-  const floor = id === "bridge" || id === "pushup";
+  const floor = [
+    "bridge",
+    "pushup",
+    "deadbug",
+    "floorpress",
+    "closepress",
+  ].includes(id);
   const player = (
     <Player
       {...{ id, asset, floor, slow, slower, paused, pause, timer }}

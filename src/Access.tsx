@@ -1,4 +1,3 @@
-import { Install } from "./Install";
 import { useEffect, useState } from "react";
 import { Check, Mail, ShieldCheck, UserRound, X } from "lucide-react";
 import { Languages, api } from "./ui";
@@ -6,7 +5,7 @@ import { tr, type Lang } from "./data";
 
 const messages: Record<string, string> = {
   login:
-    "Connectez-vous avec Google. Le responsable recevra votre adresse e-mail et devra approuver chaque nouvelle connexion.|Sign in with Google. The owner will receive your email address and must approve each new sign-in.|سجّل الدخول عبر جوجل. سيتلقى المسؤول عنوان بريدك الإلكتروني وعليه الموافقة على كل تسجيل دخول جديد.",
+    "Connectez-vous avec Google. Le responsable recevra votre adresse e-mail et devra approuver chaque nouvelle connexion. Il verra votre prénom. Vous choisissez de partager vos séances.|Sign in with Google. The owner will receive your email address and must approve each new sign-in. The owner sees your first name. Workout sharing is optional.|سجّل الدخول عبر جوجل. سيتلقى المسؤول عنوان بريدك الإلكتروني وعليه الموافقة على كل تسجيل دخول جديد. سيرى اسمك الأول ومشاركة التمارين اختيارية.",
   pending:
     "La demande a été envoyée. Laissez cette page ouverte. Votre séance sera accessible dès que le responsable acceptera. La demande expire dans 15 minutes.|Request sent. Leave this page open. Your training will open once the owner approves. The request expires in 15 minutes.|أُرسل الطلب. اترك هذه الصفحة مفتوحة حتى يوافق المسؤول. تنتهي صلاحية الطلب بعد 15 دقيقة.",
   denied: "Demande refusée.|Request denied.|رُفض الطلب.",
@@ -151,7 +150,6 @@ export function Access({
           </a>
         )}
       </section>
-      {!review && !pending && <Install lang={lang} />}
       <Languages language={lang} change={change} />
     </main>
   );

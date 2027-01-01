@@ -175,8 +175,13 @@ export function Coach({
                       start([x]);
                     }}
                   >
-                    {t(exercise(x).name)} · {prescription(data, x).reps}{" "}
-                    {exercise(x).timed ? t("s|s|ث") : t("rép.|reps|تكرارات")}
+                    {t(exercise(x).name)} ·{" "}
+                    {prescription(data, x).reps / (x === "walk" ? 60 : 1)}{" "}
+                    {x === "walk"
+                      ? "min"
+                      : exercise(x).timed
+                        ? t("s|s|ث")
+                        : t("rép.|reps|تكرارات")}
                   </button>
                 ))}
                 {m.action === "plan" && (

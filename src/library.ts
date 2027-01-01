@@ -1,9 +1,14 @@
+import { assessedDay, checkStillApplies } from "./assessment.js";
+import { baseRegions, extra, muscles, type Region, type Kind } from "./more.js";
 import { curl, type Tracking } from "./movement.js";
-import { key, type Data, type Profile } from "./data.js";
+import { key, week, type Data, type Profile } from "./data.js";
 export const gear: Record<string, string> = {
   chair: "Chaise stable|Stable chair|كرسي ثابت",
   dumbbell: "Haltères|Dumbbells|أثقال يدوية",
   band: "Élastique|Resistance band|شريط مقاومة",
+  barbell: "Barre de musculation|Barbell|بار الأثقال",
+  anchor: "Ancrage pour élastique|Band anchor|مثبت للشريط",
+  cable: "Poulie haute|High cable pulley|بكرة علوية",
   bar: "Barre de traction|Pull-up bar|عارضة عقلة",
   wall: "Mur|Wall|حائط",
 };
@@ -21,6 +26,10 @@ export const goals = {
   balance: "Gestion du poids|Weight management|إدارة الوزن",
 };
 export type Exercise = {
+  kind?: Kind;
+  regions?: Region[];
+  seated?: boolean;
+  totalLoad?: boolean;
   id: string;
   name: string;
   tip: string;
@@ -305,14 +314,42 @@ export const catalog: Exercise[] = [
     avoid: [],
     muscle: "Mollets|Calves|السمانة",
   },
+  ...extra,
 ];
+for (const e of catalog) {
+  e.regions ??= baseRegions[e.id];
+  e.muscle = muscles[e.regions[0]];
+  e.kind ??= ["warm", "roll", "ankle"].includes(e.id)
+    ? "mobility"
+    : ["knee"].includes(e.id)
+      ? "balance"
+      : ["quads", "hams", "glutes"].includes(e.regions[0])
+        ? "lower"
+        : "upper";
+  if (["hammer", "wide", "barrdl", "barrow"].includes(e.id)) {
+    const original = catalog.find(
+      (x) =>
+        x.id ===
+        (
+          {
+            hammer: "curl",
+            wide: "squat",
+            barrdl: "hinge",
+            barrow: "row",
+          } as Record<string, string>
+        )[e.id],
+    );
+    e.tracking = original?.tracking;
+  }
+}
 export const exercise = (id: string) => catalog.find((e) => e.id === id)!;
 export const eligible = (p: Profile) =>
   catalog.filter(
     (e) =>
       (!p.limits.includes("seated") ||
         (p.gear.includes("chair") &&
-          ["ankle", "leg", "roll", "curl", "press"].includes(e.id))) &&
+          (e.seated ||
+            ["ankle", "leg", "roll", "curl", "press"].includes(e.id)))) &&
       !p.avoid.includes(e.id) &&
       e.gear.every((g) => p.gear.includes(g)) &&
       !e.avoid.some((a) => p.limits.includes(a)) &&
@@ -333,6 +370,53 @@ export function plan(d: Data, date: Date) {
     available = eligible(p),
     saved = d.plans[key(date)];
   if (saved) return saved.filter((id) => available.some((e) => e.id === id));
+  if (p.routine === "assessed") return assessedDay(d, date, available);
+  if (p.routine === "fourThree") {
+    const day = date.getDay();
+    const filtered = (ids: string[]) =>
+      ids.filter((id) => available.some((e) => e.id === id));
+    if ([2, 4, 6].includes(day)) {
+      if (available.some((e) => e.id === "walk"))
+        return filtered(["walk", day === 4 ? "open" : "hamstretch"]);
+      return filtered(["sitmarch", "ankle", "scapula", "reach", "twist"]);
+    }
+    const routines: Record<number, string[]> = {
+      1: ["roll", "floorpress", "row", "press", "band", "open"],
+      3: ["warm", "squat", "hinge", "sideleg", "calf", "hamstretch"],
+      5: [
+        "roll",
+        "wall",
+        "pullapart",
+        "hammer",
+        "triceps",
+        "raise",
+        "sidebend",
+      ],
+      0: [
+        "warm",
+        "wide",
+        "bridge",
+        "hamstring",
+        "deadbug",
+        "balance",
+        "calfstretch",
+      ],
+    };
+    const items = filtered(routines[day]);
+    const fallback = filtered(
+      day === 1 || day === 5
+        ? ["press", "curl", "scapula", "wrist", "reach"]
+        : ["leg", "sitcalf", "sitmarch", "ankle"],
+    );
+    const selected = [...new Set([...items, ...fallback])].slice(
+      0,
+      Math.min(
+        Math.max(3, items.length),
+        Math.max(2, Math.floor(p.minutes / 3) - (reduced(d) ? 1 : 0)),
+      ),
+    );
+    return selected;
+  }
   if (!p.days.includes(date.getDay())) return [];
   const gentle = ["warm", "roll", "ankle"];
   const warm = available.find((e) => gentle.includes(e.id));
@@ -361,14 +445,62 @@ export function plan(d: Data, date: Date) {
   return [...(warm ? [warm] : []), ...selected.slice(0, n)].map((e) => e.id);
 }
 export function prescription(d: Data, id: string) {
+  if (id === "walk")
+    return {
+      sets: 1,
+      reps: Math.min(reduced(d) ? 10 : 30, d.profile.minutes) * 60,
+      rest: 30,
+    };
+  if (exercise(id)?.kind === "stretch")
+    return { sets: id === "open" ? 1 : 2, reps: 15, rest: 15 };
   if (exercise(id)?.timed) return { sets: 2, reps: 10, rest: 60 };
   const history = d.workouts
     .filter((w) => w.sets.some((s) => s.exercise === id))
     .slice(-2);
   const lighter = reduced(d) || history.at(-1)?.ratings?.[id] === "hard";
   const rest = lighter ? 75 : 45;
-  if (["warm", "roll", "ankle"].includes(id))
+
+  if (["pullup", "chinup", "assisted"].includes(id))
+    return { sets: 1, reps: lighter ? 1 : 3, rest: 90 };
+  const check = d.checks?.filter((x) => x.exercise === id).at(-1);
+  const personalized =
+    d.profile.routine === "assessed" && d.profile.testedExercises?.includes(id);
+  const recent = history.at(-1);
+  if (check && checkStillApplies(check, recent)) {
+    const hard = lighter || check.effort === "hard";
+    return {
+      sets:
+        personalized &&
+        !hard &&
+        check.effort === "easy" &&
+        d.profile.minutes >= 15 &&
+        exercise(id).kind !== "mobility"
+          ? 2
+          : 1,
+      reps: hard
+        ? Math.max(1, Math.min(5, Math.floor(check.reps * 0.7)))
+        : Math.min(check.reps, 10),
+      rest: hard ? 75 : rest,
+    };
+  }
+  if (exercise(id)?.kind === "mobility")
     return { sets: 1, reps: lighter ? 6 : 10, rest };
+  if (personalized && check && recent) {
+    const reps = Math.min(
+      ...recent.sets.filter((s) => s.exercise === id).map((s) => s.reps),
+    );
+    if (reps > 0 && reps < 8) {
+      const easy = (recent.ratings?.[id] ?? recent.difficulty) === "easy";
+      return {
+        sets: 1,
+        reps: lighter
+          ? Math.max(1, Math.floor(reps * 0.7))
+          : reps + Number(easy),
+        rest,
+      };
+    }
+  }
+  const progression = workingLoad(d, id);
   const ready =
     history.length === 2 &&
     history.every(
@@ -381,7 +513,65 @@ export function prescription(d: Data, id: string) {
     );
   return {
     sets: lighter || d.profile.minutes <= 10 ? 1 : 2,
-    reps: lighter ? 5 : ready ? 10 : d.profile.experience ? 9 : 8,
+    reps: lighter
+      ? 5
+      : progression?.ready && !progression.next
+        ? Math.min(
+            12,
+            Math.min(
+              ...history.flatMap((w) =>
+                w.sets.filter((s) => s.exercise === id).map((s) => s.reps),
+              ),
+            ) + 1,
+          )
+        : ready
+          ? 10
+          : d.profile.experience
+            ? 9
+            : 8,
     rest,
   };
+}
+
+export function workingLoad(d: Data, id: string) {
+  const history = d.workouts
+    .filter((w) => w.sets.some((s) => s.exercise === id && s.reps))
+    .slice(-2);
+  const check = d.checks?.filter((c) => c.exercise === id).at(-1);
+  const latest = history.at(-1);
+  const tested = check && checkStillApplies(check, latest);
+  const last = tested
+    ? check.load
+    : latest?.sets.filter((s) => s.exercise === id).at(-1)?.load;
+  if (!last) return;
+  const difficult =
+    reduced(d) ||
+    (tested ? check.effort === "hard" : latest?.ratings?.[id] === "hard");
+  const ready =
+    !tested &&
+    !difficult &&
+    history.length === 2 &&
+    key(week(new Date(history[0].date + "T12:00"))[0]) !==
+      key(week(new Date(history[1].date + "T12:00"))[0]) &&
+    history.every(
+      (w) =>
+        !w.tired &&
+        !w.pain &&
+        !["hard", "unsure"].includes(w.difficulty) &&
+        (w.ratings?.[id] ?? w.difficulty) === "easy" &&
+        w.sets
+          .filter((s) => s.exercise === id)
+          .every((s) => s.load === last && s.reps >= 10),
+    );
+  const inventory = exercise(id).totalLoad
+    ? []
+    : [...d.profile.weights].sort((a, b) => a - b);
+  const next = d.workouts.at(-1)?.pain
+    ? undefined
+    : difficult
+      ? inventory.filter((w) => w < last).at(-1)
+      : ready
+        ? inventory.find((w) => w > last && w <= last * 1.1)
+        : undefined;
+  return { last, next, difficult, ready, tested: !!tested };
 }

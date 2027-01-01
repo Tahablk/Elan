@@ -13,7 +13,43 @@ execFileSync("g++", [
   bin,
 ]);
 const sheet = process.argv.includes("--proof");
+const more = [
+  "pullup",
+  "chinup",
+  "assisted",
+  "pulldown",
+  "latband",
+  "seatedrow",
+  "barrow",
+  "barrdl",
+  "floorpress",
+  "closepress",
+  "hammer",
+  "wrist",
+  "frontlift",
+  "fly",
+  "shrug",
+  "pullapart",
+  "calf",
+  "sitcalf",
+  "sideleg",
+  "glute",
+  "wide",
+  "split",
+  "deadbug",
+  "plank",
+  "sitmarch",
+  "twist",
+  "reach",
+  "scapula",
+  "balance",
+  "calfstretch",
+  "hamstretch",
+  "open",
+  "sidebend",
+];
 const names = [
+  ...more,
   "pushup",
   "triceps",
   "press",
@@ -37,7 +73,23 @@ const names = [
   "roll-seat",
   "curl-seat",
 ];
-const canLoad = ["curl", "raise", "squat", "press", "hinge", "triceps", "row"];
+const canLoad = [
+  "floorpress",
+  "closepress",
+  "hammer",
+  "wrist",
+  "frontlift",
+  "fly",
+  "shrug",
+  "wide",
+  "curl",
+  "raise",
+  "squat",
+  "press",
+  "hinge",
+  "triceps",
+  "row",
+];
 const all = names.flatMap((k) =>
   canLoad.includes(k.split("-")[0]) ? [k, k + "-load"] : [k],
 );
@@ -48,7 +100,15 @@ const cols = 6,
 const frames = [];
 mkdirSync("public/demo", { recursive: true });
 for (const [i, name] of all.entries()) {
-  if (!sheet && process.argv[2] && process.argv[2] !== name) continue;
+  if (process.argv[2] === "--new" && !more.includes(name.split("-")[0]))
+    continue;
+  if (
+    !sheet &&
+    process.argv[2] !== "--new" &&
+    process.argv[2] &&
+    process.argv[2] !== name
+  )
+    continue;
   const raw = { width: side, height: side, channels: 3 };
   const data = execFileSync(bin, [name, side, length], {
     maxBuffer: 64 * 1024 * 1024,

@@ -10,7 +10,7 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "model": "node scripts/model.mjs",
     "postinstall": "node scripts/model.mjs",
-    "test:browser": "node tests/pose.mjs && node tests/video.mjs && node tests/api.mjs && node tests/e2e.mjs && node tests/guided.mjs && node --import tsx tests/family.mjs && node --import tsx tests/mobile.mjs && node --import tsx tests/access.mjs && node --import tsx tests/demo.mjs && node --import tsx tests/flow.mjs"
+    "test:browser": "node tests/pose.mjs && node tests/video.mjs && node tests/api.mjs && node tests/e2e.mjs && node tests/guided.mjs && node --import tsx tests/family.mjs && node --import tsx tests/mobile.mjs && node --import tsx tests/access.mjs && node --import tsx tests/demo.mjs && node --import tsx tests/flow.mjs && node --import tsx tests/weekly.mjs && node --import tsx tests/assessment.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.5",

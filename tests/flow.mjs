@@ -21,6 +21,7 @@ app.put("/api/state", (req, res) => {
   state.data = req.body.data;
   res.json({ revision: ++state.revision });
 });
+app.get("/install", (_, res) => res.sendFile("index.html", { root: "dist" }));
 app.use(express.static("dist"));
 const browser = await launch();
 try {
@@ -38,6 +39,24 @@ try {
     page.screenshot({ path: "/tmp/elan-flow-" + name + ".png" });
   const text = (name) =>
     page.getByText(name, { exact: true }).first().waitFor();
+  async function checkDirection(row, slider) {
+    const buttons = page.locator(row).locator("button");
+    const minus = buttons.filter({ has: page.locator(".lucide-minus") });
+    const plus = buttons.filter({ has: page.locator(".lucide-plus") });
+    assert.ok((await minus.boundingBox()).x < (await plus.boundingBox()).x);
+    const initial = await slider.inputValue();
+    await slider.evaluate((input) => input.scrollIntoView({ block: "center" }));
+    const { width, height } = await slider.boundingBox();
+    const tap = async (position) => {
+      await slider.tap({ position: { x: width * position, y: height / 2 } });
+      return Number(await slider.inputValue());
+    };
+    const left = await tap(0.25);
+    const right = await tap(0.75);
+    assert.ok(right > left);
+    assert.ok((await tap(0.25)) < right);
+    await slider.fill(initial);
+  }
   await page.addInitScript(() => {
     const interval = window.setInterval.bind(window);
     window.setInterval = (callback, delay, ...args) =>
@@ -51,7 +70,10 @@ try {
   await text("Commencer");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await shot("home");
-  const install = "Ajouter Élan à l’écran d’accueil";
+  const install = "Installer Élan";
+  assert.equal(await page.locator(".installer, .installApp").count(), 0);
+  await page.goto(url + "/install");
+  await text(install);
   await page.evaluate(() => {
     const e = new Event("beforeinstallprompt", { cancelable: true });
     e.prompt = async () => {
@@ -63,10 +85,17 @@ try {
   assert.ok(await page.evaluate(() => window.invoked));
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   await page.getByText(install).waitFor({ state: "hidden" });
+  await page.getByRole("link", { name: "Ouvrir Élan" }).tap();
   await click("Commencer");
   await click("Avec haltères");
-  await page.getByLabel("Charge par main (kg)").fill("3");
+  const load = page.getByRole("slider", { name: "Charge par main (kg)" });
+  await checkDirection(".rail", load);
+  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  await checkDirection(".rail", load);
+  await page.evaluate(() => (document.documentElement.dir = "ltr"));
+  await load.fill("3");
   await click("Démarrer sans caméra");
+  await checkDirection(".counter", page.locator(".counter + input"));
   await click("+1");
   await click("+1");
   await click("Arrêter");
@@ -74,6 +103,7 @@ try {
   await click("Revenir à la séance");
   await text("2 / 8");
   await click("Valider la série");
+  await checkDirection(".setDone", page.locator(".setDone input"));
   await click("+1");
   await text("Repos terminé");
   await shot("rest");
@@ -190,13 +220,39 @@ try {
     { exercise: "curl", reps: 8 },
   ]);
   assert.equal(await page.locator(".dailyLog li").count(), 5);
-  await page.evaluate(() => clearInterval(window.loop));
   await shot("two-workouts");
+  await click("Aujourd’hui");
+  await page.locator(".assessmentLink").first().tap();
+  await page
+    .locator(".testList button")
+    .filter({ hasText: "Biceps" })
+    .first()
+    .tap();
+  await click("Compter avec la caméra");
+  await pose("ready");
+  await page.evaluate(() => (window.pose = 1));
+  await pose("moving");
+  await page.waitForTimeout(600);
+  await page.evaluate(() => (window.pose = 0));
+  await pose("ready");
+  await text("1 / 15");
+  await click("Fin de série");
+  assert.equal(
+    await page
+      .getByRole("slider", { name: "Répétitions effectuées" })
+      .inputValue(),
+    "1",
+  );
+  assert.equal(await page.locator("video").count(), 0);
+  await click("Adapté");
+  await click("Enregistrer et continuer");
+  await page.getByRole("dialog", { name: "Pectoraux" }).waitFor();
+  assert.equal(state.data.assessmentDraft.biceps.reps, 1);
+  await page.evaluate(() => clearInterval(window.loop));
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "userAgent", { value: "iPhone Safari" }),
   );
-  await page.reload();
-  await click(install);
+  await page.goto(url + "/install");
   await page
     .locator(".installHelp")
     .getByText(/Safari · iPhone/)

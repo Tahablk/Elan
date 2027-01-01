@@ -118,7 +118,7 @@ export function track(
   onStatus?: (value: CameraStatus) => void,
 ) {
   const model = detector(),
-    counter = new Counter(config, range);
+    counter = new Counter(config, range === 1 ? 0.9 : range);
   let closed = false,
     frame = 0,
     stream: MediaStream | undefined;

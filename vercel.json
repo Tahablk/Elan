@@ -10,6 +10,7 @@
       "excludeFiles": "{public/**,node_modules/@electric-sql/pglite/**,tests/**,.data/**}"
     }
   },
+  "rewrites": [{ "source": "/install", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

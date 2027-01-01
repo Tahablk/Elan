@@ -1,4 +1,5 @@
-import { Install } from "./Install";
+import { AssessmentButton } from "./Assessment";
+import { Install, installPage } from "./Install";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -262,10 +263,10 @@ function Shell() {
                 {p.name ? " " + p.name : ""}
                 {l === "fr" ? " !" : "!"} <Sun />
               </h1>
-              <span>
+              <button className="todayLink" onClick={() => move(1, today)}>
                 <CalendarDays />
                 {fmt(today, { weekday: "long", day: "numeric", month: "long" })}
-              </span>
+              </button>
             </div>
             {!signed && google && (
               <a className="button primary loginBar" href="/api/login">
@@ -290,7 +291,15 @@ function Shell() {
                   {done
                     ? t("Séance enregistrée|Workout logged|تم تسجيل التمرين")
                     : list.length
-                      ? t(goals[p.goal])
+                      ? list.includes("walk")
+                        ? t("Marche rapide|Brisk walk|مشي سريع")
+                        : p.routine === "assessed"
+                          ? t(
+                              "Programme personnalisé|Personalized training|برنامج شخصي",
+                            )
+                          : p.routine === "fourThree"
+                            ? t(goals.strength)
+                            : t(goals[p.goal])
                       : t("Journée de repos|Recovery day|يوم راحة")}
                 </h2>
                 {!!list.length && !done ? (
@@ -349,7 +358,7 @@ function Shell() {
                 {t("Mon programme|My plan|برنامجي")}
               </button>
             </div>
-            <Install lang={l} />
+            <AssessmentButton onApplied={() => move(1, today)} />
             <div className="cards">
               <section className="panel">
                 <button className="heading" onClick={() => move(1)}>
@@ -411,6 +420,21 @@ function Shell() {
                     <ArrowRight className="arrow" />
                   </button>
                 </div>
+                {(p.routine === "assessed" ||
+                  p.routine === "fourThree" ||
+                  p.weight ||
+                  data.measurements.length > 0) && (
+                  <button className="soft wide" onClick={() => move(3)}>
+                    <ChartNoAxesColumn />
+                    {t(
+                      weekDays.some((d) =>
+                        data.measurements.some((m) => m.date === key(d)),
+                      )
+                        ? "Bilan de la semaine|Weekly review|حصيلة الأسبوع"
+                        : "Bilan et pesée de la semaine|Weekly review and weigh-in|حصيلة الأسبوع والوزن",
+                    )}
+                  </button>
+                )}
               </section>
             </div>
           </>
@@ -422,9 +446,9 @@ function Shell() {
             start={start}
           />
         ) : tab === 2 ? (
-          <Family today={today} />
+          <Family today={today} start={start} />
         ) : (
-          <Progress today={today} />
+          <Progress today={today} start={start} />
         )}
       </main>
       {coach && <Coach close={() => chat(false)} start={start} />}
@@ -468,7 +492,13 @@ function renderLocation() {
   const review = /^#review=([a-f0-9]{64})$/.exec(location.hash)?.[1];
   if (review) history.replaceState(null, "", "/");
   root.render(
-    review ? <Access key={review} initial="review" review={review} /> : <App />,
+    review ? (
+      <Access key={review} initial="review" review={review} />
+    ) : installPage ? (
+      <Install />
+    ) : (
+      <App />
+    ),
   );
 }
 renderLocation();

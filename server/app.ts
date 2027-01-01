@@ -179,15 +179,13 @@ export function createApi(
       const account = owner && (await database.read(owner));
       if (!account || !account.google) {
         if (req.path === "/state" && req.method === "GET")
-          return res
-            .status(401)
-            .json({
-              access: configured
-                ? pending
-                  ? "pending"
-                  : "login"
-                : "unavailable",
-            });
+          return res.status(401).json({
+            access: configured
+              ? pending
+                ? "pending"
+                : "login"
+              : "unavailable",
+          });
         return res.sendStatus(401);
       }
       res.locals.account = account;
@@ -247,6 +245,9 @@ export function createApi(
   const code = z.string().regex(/^[A-F0-9]{12}$/);
   const familyAction = z.discriminatedUnion("action", [
     z.object({ action: z.literal("list") }),
+    z.object({ action: z.literal("inviteFriend"), label }),
+    z.object({ action: z.literal("acceptFriend"), code, label }),
+    z.object({ action: z.literal("monitor"), label }),
     z.object({ action: z.literal("create"), label }),
     z.object({ action: z.literal("preview"), code }),
     z.object({ action: z.literal("share"), code, label }),
@@ -257,6 +258,16 @@ export function createApi(
     if (!google || id !== req.body?.id) return res.sendStatus(403);
     const input = familyAction.parse(req.body);
     switch (input.action) {
+      case "inviteFriend":
+        return res.json(await database.issueCode(id, input.label, true));
+      case "monitor":
+        if (!(await database.shareMonitor(id, admin, input.label)))
+          return res.sendStatus(404);
+        break;
+      case "acceptFriend":
+        if (!(await database.share(id, input.code, input.label, true)))
+          return res.sendStatus(404);
+        break;
       case "create":
         return res.json(await database.issueCode(id, input.label));
       case "preview": {
@@ -271,7 +282,7 @@ export function createApi(
         await database.revoke(id, input.link);
         break;
     }
-    res.json(await database.family(id));
+    res.json(await database.family(id, admin));
   });
   app.post("/api/:service", async (req, res) => {
     const a = res.locals.account,

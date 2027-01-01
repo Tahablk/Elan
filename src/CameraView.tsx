@@ -59,6 +59,7 @@ export const guidance = {
     "Impossible de charger le suivi. Vérifiez la connexion et réessayez.|Tracking unavailable. Check your connection and retry.|تعذر تشغيل التتبع. تحقق من الاتصال وأعد المحاولة.",
 };
 type Props = {
+  range?: number;
   lens: Lens;
   onLensChange: (lens: Lens) => void;
   config: Tracking;
@@ -118,7 +119,7 @@ export function CameraView(props: Props) {
     const stop = track(
       video.current!,
       props.config,
-      p.range,
+      props.range ?? p.range,
       (frame) => {
         setFrame(frame);
         handlers.current.onFrame(frame);
@@ -141,7 +142,7 @@ export function CameraView(props: Props) {
       active = false;
       stop();
     };
-  }, [lens, p.range, props.config]);
+  }, [lens, props.range, p.range, props.config]);
   const calibrated = frame?.calibrated;
   const pose = props.config.pose;
   const ready = !!frame?.atStart && !props.framingOnly;

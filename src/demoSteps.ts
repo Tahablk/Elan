@@ -1,3 +1,4 @@
+import { extra } from "./more";
 import { startHints } from "./PoseGuide";
 
 // Short captions are timed to what is visible in each demonstration.
@@ -103,8 +104,17 @@ const steps: Record<string, [string, string, string]> = {
     lower,
   ],
 };
+for (const move of extra) {
+  const lines = move.tip.split("|").map((x) => x.split(". "));
+  steps[move.id] = [0, 1, 2].map((n) => lines.map((x) => x[n]).join("|")) as [
+    string,
+    string,
+    string,
+  ];
+}
 export const demoSteps = (id: string) => steps[id];
 export function demoAsset(id: string, seated: boolean, weighted: boolean) {
+  if (id === "walk") return "warm";
   return (
     id +
     (seated && ["curl", "roll", "press"].includes(id) ? "-seat" : "") +
@@ -112,7 +122,7 @@ export function demoAsset(id: string, seated: boolean, weighted: boolean) {
   );
 }
 export function sample(id: string, time: number) {
-  const cycle = id === "warm" || id === "roll";
+  const cycle = id === "walk" || id === "warm" || id === "roll";
   const hold = id === "hang" ? 3600 : 950;
   const start = 1700,
     travel = cycle ? 2450 : 2150;

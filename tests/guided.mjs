@@ -42,7 +42,7 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await button("Entraînement").click();
   await button("Exercices").click();
-  assert.equal(await page.locator(".library > section").count(), 19);
+  assert.equal(await page.locator(".library > section").count(), 53);
   for (const name of [
     "Pompes au sol",
     "Extension triceps en arrière",
@@ -82,10 +82,17 @@ try {
     if (await button("Avec haltères").count()) {
       await button("Avec haltères").click();
       assert.ok(await button("Démarrer avec caméra").isDisabled());
-      await page.getByLabel("Charge par main (kg)").fill("2");
+      await page
+        .getByRole("slider", { name: "Charge par main (kg)" })
+        .fill("2");
       assert.ok(await button("Démarrer avec caméra").isEnabled());
       await button("Sans poids").click();
-      assert.equal(await page.getByLabel("Charge par main (kg)").count(), 0);
+      assert.equal(
+        await page
+          .getByRole("slider", { name: "Charge par main (kg)" })
+          .count(),
+        0,
+      );
     }
     await page.screenshot({
       path: "/tmp/elan-guided-" + name.replaceAll(" ", "-") + ".png",
@@ -171,7 +178,7 @@ try {
   await button("Fermer").click();
   assert.deepEqual(errors, []);
   console.log(
-    "19-exercise library, explanations, weight choice, timed-hold pause and persistence, chat consent and confirmed start passed at phone size.",
+    "53-exercise library, explanations, weight choice, timed-hold pause and persistence, chat consent and confirmed start passed at phone size.",
   );
 } finally {
   await page

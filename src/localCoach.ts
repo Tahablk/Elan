@@ -1,5 +1,6 @@
+import { baseRegions } from "./more";
 import { type Data, tr } from "./data";
-import { eligible, exercise, prescription } from "./library";
+import { catalog, eligible, exercise, prescription } from "./library";
 
 const topics: [RegExp, string[]][] = [
   [/hamstring|ischio|خلف الفخذ/, ["hamstring", "hinge"]],
@@ -54,14 +55,35 @@ export function localCoach(
     return answer(safety);
   const available = eligible(data.profile);
   const allowed = new Set(available.map((e) => e.id));
-  const pick = (ids: string[]) => ids.filter((id) => allowed.has(id));
+  const pick = (ids: readonly string[]) => ids.filter((id) => allowed.has(id));
   const unavailable =
     "Je ne trouve pas cet exercice dans votre sélection. Vérifiez le matériel et les restrictions de votre profil.|This exercise is outside your current selection. Check your profile equipment and restrictions.|هذا التمرين خارج اختياراتك الحالية. راجع المعدات والقيود في ملفك.";
   if (/camera|tracking|cadrage|كاميرا/.test(q))
     return answer(
       "Ouvrez un exercice avec le symbole caméra. Écoutez les consignes, puis touchez Démarrer avec caméra. Restez seul dans le cadre et gardez la position de départ jusqu’au signal.|Open an exercise with a camera icon. Listen, then tap Start with camera. Stay alone in view and hold the starting position until tracking is active.|اختر تمريناً بعلامة الكاميرا. استمع ثم اضغط ابدأ بالكاميرا. ابق وحدك في الإطار واثبت في وضع البداية حتى يبدأ التتبع.",
     );
-  const topic = topics.find(([pattern]) => pattern.test(q));
+  const direct = catalog
+    .filter(
+      (e) =>
+        !baseRegions[e.id] &&
+        e.name
+          .split("|")
+          .some(
+            (n) =>
+              n.length >= 5 &&
+              q.includes(
+                n
+                  .toLowerCase()
+                  .normalize("NFD")
+                  .replace(/\p{M}/gu, "")
+                  .replace(/[-’']/g, " "),
+              ),
+          ),
+    )
+    .sort((a, b) => b.name.length - a.name.length)[0];
+  const topic = direct
+    ? ([null, [direct.id]] as const)
+    : topics.find(([pattern]) => pattern.test(q));
   const plan =
     /seance|programme|workout|session|full body|entrainement|routine|plan|جلسة|برنامج|تدريب/.test(
       q,
@@ -91,9 +113,15 @@ export function localCoach(
       " · " +
       rx.sets +
       " × " +
-      rx.reps +
+      rx.reps / (e.id === "walk" ? 60 : 1) +
       " " +
-      t(e.timed ? "secondes|seconds|ثوانٍ" : "répétitions|reps|تكرارات") +
+      t(
+        e.id === "walk"
+          ? "min|min|د"
+          : e.timed
+            ? "secondes|seconds|ثوانٍ"
+            : "répétitions|reps|تكرارات",
+      ) +
       "\n" +
       t(e.tip);
     return { reply: description, exercises: ids, action: "explain" };

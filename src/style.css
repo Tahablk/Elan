@@ -2033,11 +2033,20 @@ main.access {
   }
 }
 
-.installApp {
-  margin-block: 14px;
+.installer {
+  align-items: center;
+  text-align: center;
+  padding-bottom: 30px;
 }
-.access .installApp {
-  margin-block: 0;
+.installer .panel {
+  width: 100%;
+  text-align: start;
+}
+.installIcon {
+  width: 88px;
+  height: 88px;
+  box-shadow: 0 6px 20px #153d3020;
+  border-radius: 22px;
 }
 .installHelp {
   margin-top: 8px;
@@ -2065,4 +2074,363 @@ main.access {
   main.access {
     padding-top: calc(18px + env(safe-area-inset-top));
   }
+}
+
+/* Training and review controls */
+.todayLink {
+  color: var(--teal);
+  font-size: 0.94rem;
+  min-height: 44px;
+  padding: 4px 8px;
+  gap: 7px;
+  background: var(--pale);
+  border-radius: 14px;
+}
+.todayLink svg {
+  width: 19px;
+}
+.greeting {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.greeting h1 {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--pale);
+  padding: 16px;
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+}
+.identity .initial {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #07685b;
+  color: white;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+.identity p,
+.identity span {
+  font-size: 0.92rem;
+}
+.rail {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 46px;
+  gap: 10px;
+  align-items: center;
+}
+.rail button {
+  padding: 0;
+  min-height: 46px;
+}
+.adjust {
+  border-bottom: 1px solid var(--line);
+  padding-block: 6px;
+  min-width: 0;
+}
+.adjust span {
+  font-weight: 650;
+}
+.adjust strong {
+  color: var(--teal);
+  font-size: 1.2rem;
+}
+.adjust input[type="range"],
+.setDone input[type="range"] {
+  accent-color: var(--teal);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  min-height: 46px;
+  touch-action: pan-y;
+}
+.bells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+  gap: 6px;
+}
+.bells button {
+  padding: 5px 0;
+  gap: 0;
+  flex-direction: column;
+  border: 1.5px solid var(--line);
+  font-size: 0.92rem;
+  min-width: 0;
+}
+.bells button[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--pale);
+}
+.bells svg {
+  width: 100%;
+  max-width: 70px;
+  height: 42px;
+}
+.loadHint {
+  padding: 12px;
+  background: var(--pale);
+  border-radius: 14px;
+}
+.loadHint p {
+  font-size: 0.94rem;
+}
+.planBox {
+  padding: 12px 16px;
+}
+.planTitle {
+  padding: 0;
+  width: 100%;
+  justify-content: space-between;
+  text-align: start;
+  gap: 12px;
+  color: var(--teal);
+}
+.planTitle span:first-of-type {
+  flex: 1;
+}
+.planTitle small {
+  display: block;
+  color: var(--muted);
+  font-weight: 550;
+}
+.planDay {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  gap: 10px;
+  font-size: 0.95rem;
+}
+.filterRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.filterRow label,
+.filterRow select {
+  min-width: 0;
+  width: 100%;
+}
+.weekMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--pale);
+  border-radius: 18px;
+  padding: 16px 3px;
+  text-align: center;
+  gap: 3px;
+}
+.weekMetrics b {
+  font-size: 1.35rem;
+  display: block;
+  color: var(--teal);
+}
+.weekMetrics small {
+  font-weight: 650;
+  line-height: 1.25;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.weightPlot {
+  color: var(--teal);
+  width: 100%;
+  height: auto;
+}
+.anatomy {
+  display: flex;
+  justify-content: center;
+  gap: 5%;
+  background: #f5f8f6;
+  padding: 8px;
+  border-radius: 18px;
+}
+.anatomy svg {
+  max-width: 45%;
+  height: clamp(235px, 71vw, 320px);
+}
+.anatomy path[stroke] {
+  cursor: pointer;
+}
+.anatomy path[stroke]:hover {
+  fill: #b85a20;
+}
+.legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+.legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+}
+.strength select {
+  width: auto;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .todayLink {
+    font-size: 0.84rem;
+    max-width: 46%;
+    line-height: 1.25;
+  }
+  .greeting h1 svg {
+    display: none;
+  }
+  .greeting h1 {
+    font-size: 1.45rem;
+  }
+  .library p {
+    display: none;
+  }
+  .library .panel > button {
+    margin-top: 0;
+  }
+  .filterRow label {
+    font-size: 0.9rem;
+  }
+  .bells {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .bells button {
+    font-size: 0.8rem;
+  }
+  .rail {
+    gap: 6px;
+  }
+}
+.compare {
+  display: grid;
+  grid-template-columns: 1.55fr 0.7fr 1fr;
+  gap: 8px 4px;
+  align-items: center;
+  padding: 14px;
+  background: var(--pale);
+  border-radius: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.compare div {
+  display: contents;
+}
+.compare span,
+.compare strong {
+  text-align: start;
+}
+.compare bdi {
+  font-weight: 750;
+  color: var(--teal);
+}
+.roster .row {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.friendActions button {
+  font-size: 0.98rem;
+  padding-inline: 12px;
+}
+.shareOne {
+  background: white;
+  color: var(--teal);
+  width: 100%;
+  margin-top: 12px;
+}
+.weekMetrics small {
+  font-size: 0.77rem;
+}
+.counter + input[type="range"] {
+  accent-color: var(--teal);
+  width: 100%;
+  padding: 0;
+}
+
+main.installer {
+  justify-items: center;
+  gap: 14px;
+  margin: clamp(10px, 4vh, 42px) auto;
+}
+.installer .installHelp {
+  margin: 0;
+  padding: 12px;
+}
+.assessmentLink {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.assessmentLink span {
+  text-align: start;
+  flex: 1;
+}
+.assessmentLink small,
+.testList small {
+  display: block;
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 0.92em;
+}
+.quickActions + .assessmentLink {
+  margin: 14px 0;
+}
+.testDay {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 0.95rem;
+}
+.testDay strong {
+  display: block;
+  text-transform: capitalize;
+  color: var(--teal);
+  margin-bottom: 4px;
+}
+.testDay b {
+  font-weight: 700;
+}
+.testList button {
+  width: 100%;
+  text-align: start;
+  padding: 12px 0;
+  justify-content: space-between;
+  background: transparent;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+}
+.testList b {
+  color: var(--teal);
+}
+.testList b svg {
+  vertical-align: middle;
+}
+.testAudio {
+  width: 100%;
+  min-width: 0;
+}
+dialog progress {
+  accent-color: var(--teal);
+  max-width: 70%;
+}
+.testOptions button,
+.testLoad {
+  border: 1.5px solid var(--line);
+  padding-inline: 12px;
+}
+.testOptions button[aria-pressed="true"],
+.testLoad[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: white;
 }

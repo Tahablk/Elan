@@ -1,17 +1,22 @@
 #include "coach.hpp"
-using namespace std;
+#include "extra.hpp"
 // Steering angles are absolute from vertical. Contact points stay fixed during
 // a rep.
 vector<unsigned char> pose(string id, double t, int size, bool seated,
                            bool weighted) {
   faces.clear();
   floorShadows.clear();
+  bool high=oneOf(id,{"pullup","chinup","assisted"}), low=id=="assisted", lat=id=="latband"||id=="pulldown",
+   floorpress=id=="floorpress"||id=="closepress",dead=id=="deadbug",
+   support=oneOf(id,{"calf","sideleg","glute","balance"}), heel=id=="calf"||id=="sitcalf",
+   barbell=id=="barrdl"||id=="barrow", fly=id=="fly", split=id=="split",stretch=id=="calfstretch",
+   hamstretch=id=="hamstretch", twist=id=="twist", sidebend=id=="sidebend", plank=id=="plank";
   bool push = id == "pushup", bridge = id == "bridge", row = id == "row",
        kick = id == "triceps", wall = id == "wall", stand = id == "chair",
-       squat = id == "squat", ham = id == "hamstring", hang = id == "hang",
-       roll = id == "roll", march = id == "warm", press = id == "press",
-       raise = id == "raise", band = id == "band", curl = id == "curl" || band;
-  bool sitting = seated || id == "leg" || id == "ankle";
+       squat = id == "squat"||id=="wide", ham = id == "hamstring", hang = id == "hang",
+       roll = id == "roll", march = id == "warm", press = id == "press"||id=="reach",
+       raise = id == "raise", band = id == "band", curl = id == "curl" || band ||id=="hammer";
+  bool sitting = lat||twist||sidebend||hamstretch||oneOf(id,{"sitmarch","seatedrow","wrist","sitcalf","reach","scapula","open"})||seated || id == "leg" || id == "ankle";
   double yaw = 20, pitch = 7, span = 203;
   V center = {2, 89, 0};
   double bend = 0, shin = 0, thigh = 0;
@@ -91,9 +96,28 @@ vector<unsigned char> pose(string id, double t, int size, bool seated,
     box({78, 96, 0}, {6, 192, 87}, 0xb5cdc6);
     ground({76, 0, 0}, 12, 61, .19);
   }
-  V ankle = {0, 9, 0};
+  if(id=="wide"||id=="pullapart"||sidebend||twist||id=="open"||id=="shrug")yaw=74;
+  if(id=="hammer")yaw=48;
+  if(id=="frontlift")yaw=32;
+  if(id=="sitcalf"||id=="wrist"){span=118;center={-13,48,0};}
+  if(lat){span=191;center={-29,85,0};yaw=61;}
+  if(id=="seatedrow"){center={-5,70,0};yaw=27;span=171;}
+  if(fly||barbell){double h=id=="barrdl"?t:1; shin=6*h;thigh=33*h;bend=53*h;yaw=fly?48:25;}
+  if(support){chair(52,0,true);yaw=id=="sideleg"?-46:14;center.x=7;}
+  if(split){chair(20,-54,true);center.x=8;}
+  if(stretch||plank){yaw=-12;bend=plank?14+3*t:5+4*t;shin=bend;thigh=-bend;center.x=21;box({72,96,0},{6,192,87},0xb5cdc6);}
+  if(hamstretch){bend=3+18*t;center.x=-4;span=178;}
+  V ankle = {0, 9+(id=="calf"?6.6*t:0), 0};
   V knee = ankle + axis(shin) * 42;
   V hip = knee + axis(-thigh) * 44;
+  if(high){
+    double y=low?174:211;hip={-9*t, y-116+ (low?36:50)*t,0};span=low?210:259;center.y=low?92:115;yaw=55;
+    knee=hip+down(0)*44;ankle=knee-Y*42;
+    if(low){ankle={0,9,0};knee=midpoint(hip,ankle,X,44,42);}
+    rod({11,y,-67},{11,y,67},2,shoe);
+    for(int s:{-1,1})rod({11,0,s*66.},{11,y,s*66.},2.4,metal);
+  }
+  if(split){hip={0,89-19*t,0};}
   if (hang) {
     hip.y -= 2.7 * max(0., (t - .68) / .32);
     knee = midpoint(ankle, hip, X, 42, 44);
@@ -110,9 +134,9 @@ vector<unsigned char> pose(string id, double t, int size, bool seated,
     yaw = 10;
     pitch = 9;
   }
-  if (bridge) {
+  if (bridge||floorpress||dead) {
     V upper = {-48, 12.5, 0};
-    bend = -90 - 27 * t;
+    bend = -90 - (bridge?27*t:0);
     hip = upper - axis(bend) * 54;
     ankle = {58, 9, 0};
     knee = midpoint(hip, ankle, Y, 44, 42);
@@ -122,7 +146,7 @@ vector<unsigned char> pose(string id, double t, int size, bool seated,
     pitch = 9;
     ground(upper - X * 10, 36, 26, .17);
   }
-  if (push || bridge) {
+  if (push || bridge||floorpress||dead) {
     box({0, .1, 0}, {202, .35, 74}, 0x9bc7bf);
     ground({}, 103, 41, .12);
   }
@@ -136,7 +160,10 @@ vector<unsigned char> pose(string id, double t, int size, bool seated,
     span = 108;
   }
   ground(hip, 47, 37, .11);
-  body(hip, bend, lift, bridge);
+  if(id=="shrug")lift=6*t;
+  int bodyFirst=faces.size();
+  body(hip, bend, lift, bridge||floorpress||dead);
+  if(twist||sidebend)rotateTorso(bodyFirst,hip,(twist?36:19)*t,twist);
   for (int s : {-1, 1}) {
     V thighRoot = hip + Z * (s * 9.2), k = knee + Z * (s * 11.3),
       foot = ankle + Z * (s * 13.);
@@ -161,6 +188,15 @@ vector<unsigned char> pose(string id, double t, int size, bool seated,
       foot = k + down(-8 * step) * 42 + Z * (1.7 * s);
       shoeAngle = 9 * step;
     }
+    if(id=="wide"){foot.z=s*29.;k.z=s*22.;}
+    if(id=="sitmarch"&&s>0){k=thighRoot+down(90+28*t)*44+Z*2;foot=k-Y*42;}
+    if(dead){k=thighRoot+axis(s>0?27*t:0)*44;foot=k+ahead(s>0?58*t:0)*42;shoeAngle=-70+40*t;}
+    if(heel){shoeAngle=31*t;foot.y=9+6.6*t;foot.x+=6*t;}
+    if(id=="glute"&&s>0){k=thighRoot+down(-20*t)*44+Z*2;foot=k+down(-24*t)*42;}
+    if(id=="sideleg"&&s>0){V out=Z*sin(rad(27*t))-Y*cos(rad(27*t));k=thighRoot+out*44+Z*2;foot=k+out*42;}
+    if(id=="balance"&&s>0){foot=k+down(-34*t)*42;shoeAngle=-28*t;}
+    if(hamstretch&&s>0){foot=k+down(50)*42-Y*9;foot.y=12;k=midpoint(thighRoot,foot,Y,44,42);shoeAngle=-38;}
+    if(split||stretch){foot={s>0?32.:-29.,s<0&&split?18.:9.,s*13.};k=midpoint(thighRoot,foot,X,44,42);if(s<0&&split)shoeAngle=38;}
     if (push) shoeAngle = 65;
     leg(thighRoot, k, foot);
     sneaker(foot, shoeAngle);
@@ -200,6 +236,42 @@ vector<unsigned char> pose(string id, double t, int size, bool seated,
       wrist = thighRoot + V{24, 11, s * 3.};
       elbow = midpoint(shoulder, wrist, X * (-1.) + Z * (s * .4), 31, 27);
     }
+    if(id=="hammer")width=ahead(5+133*t);
+    if(id=="shrug"){elbow=shoulder+down(4)*31+Z*(s*6);wrist=elbow+down(6)*27;width=X;}
+    if(id=="frontlift"){elbow=shoulder+down(7+78*t)*31;wrist=elbow+down(12+78*t)*27;}
+    if(fly||id=="pullapart"){
+      double a=rad(12+60*t);
+      V front=fly?down(0):X;
+      elbow=shoulder+(front*cos(a)+Z*(s*sin(a)))*31;
+      wrist=elbow+(front*cos(a-.18)+Z*(s*sin(a-.18)))*27;
+      if(fly)width=X;
+      else rod(wrist,wrist-Z*wrist.z,1.3,orange);
+    }
+    if(id=="barrow"||id=="barrdl"){
+      double a=id=="barrow"?t:0;
+      elbow=shoulder+down(-8-58*a)*31;wrist=elbow+down(3+17*a)*27;
+    }
+    if(floorpress){
+      double a=rad(4+78*t),side=id=="closepress"?.22:.78;
+      elbow=shoulder+(Z*(s*side)+X*sqrt(1-side*side))*cos(a)*31+Y*sin(a)*31;
+      wrist=elbow+Y*27; width=id=="closepress"?X:Z;
+    }
+    if(dead){elbow=shoulder+X*30-Y*5+Z*(s*6);wrist=elbow+X*27-Y*4;}
+    if(id=="wrist"){elbow=hip+V{6,14,s*17.};wrist=elbow+X*27;}
+    if(id=="open"){elbow=shoulder+down(-26*t)*29+Z*(s*(4+9*t));wrist=elbow+down(-24*t)*26+Z*(s*(1+7*t));}
+    if(id=="scapula"){elbow=shoulder+down(19-43*t)*31+Z*(s*5);wrist=elbow+X*27;}
+    if(sidebend){elbow=shoulder+down(4)*31+Z*(s*6);wrist=elbow+down(12)*27;}
+    if(twist){wrist=hip+V{16,46,-7.*s};elbow=midpoint(shoulder,wrist,X-Y,31,27);}
+    if(id=="seatedrow"){elbow=shoulder+down(80-117*t)*31+Z*(s*3);wrist=elbow+down(91)*27;rod(wrist,{81,96,0},1.15,orange);}
+    if(split&&s<0){wrist={-3,95,-42};elbow=midpoint(shoulder,wrist,X*(-1),31,27);}
+    if(plank||stretch){wrist=plank?V{65,145,s*21.}:V{62,135,s*23.};elbow=plank?V{65,118,s*21.}:midpoint(shoulder,wrist,Y*(-1),31,27);}
+    if(high||lat){
+      double spread=id=="chinup"?19:32;
+      V target=high?V{11,low?174.:211.,s*spread}:V{-26,158-53*t,s*34.};
+      wrist=target-Y*5;elbow=midpoint(shoulder,wrist,(id=="chinup"?X*(-1):Z*s-X*.55)-Y,31,27);grip=true;
+      if(lat){if(id=="latband")rod(target,{-26,177,0},1.1,orange);
+      else{rod(target,target-Z*target.z,1.8,shoe);rod(target-Z*target.z,{-26,177,0},1.1,metal);}}
+    }
     V dir = (wrist - elbow).unit(), palm = wrist + dir * 4.8;
     if (bridge) {
       elbow = shoulder + V{30, -5, s * 6.};
@@ -237,8 +309,14 @@ vector<unsigned char> pose(string id, double t, int size, bool seated,
       rod(foot + X * 8 - Y * 8, foot + X * 8 + Z * (s * 5) - Y * 8, 1.05,
           orange);
     }
+    if(high||lat){dir=Y;palm=wrist+Y*5;if(id=="chinup")width=Z*(-s);}
+    if(id=="wrist"){dir=ahead(14-57*t);palm=wrist+dir*6;}
+    if(barbell){rod(palm,palm-Z*palm.z,1.7,metal);rod(palm+Z*(s*3),palm+Z*(s*29),1.7,metal);rod(palm+Z*(s*18),palm+Z*(s*24),12,navy);grip=true;}
+    if(support){palm={31,93,s*15.};dir=X;wrist=palm-X*5+Y*2;elbow=midpoint(shoulder,wrist,X*(-1)-Y*.3,31,27);}
+    int armFirst=faces.size();
     arm(shoulder, elbow, wrist, s);
     hand(palm, dir, width, grip, weighted && (!(kick || row) || s > 0));
+    if(twist||sidebend)rotateTorso(armFirst,hip,(twist?36:19)*t,twist);
   }
   return render(size, center, yaw, pitch, span);
 }

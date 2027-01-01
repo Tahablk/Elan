@@ -298,7 +298,13 @@ test("every camera exercise has a matching start guide and recognizes a represen
   for (const item of catalog) {
     if (!item.tracking) continue;
     const { pose } = item.tracking;
-    assert.equal(pose, item.id);
+    const shared: Record<string, string> = {
+      hammer: "curl",
+      wide: "squat",
+      barrow: "row",
+      barrdl: "hinge",
+    };
+    assert.equal(pose, shared[item.id] ?? item.id);
     assert.equal(startHints[pose].split("|").length, 3);
     assert.ok(checkStart(pose, setupPoints(pose)).atStart, pose);
   }

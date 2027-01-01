@@ -85,6 +85,21 @@ export async function connect(url?: string, dir = ".data/db") {
         ALTER TABLE family_codes ENABLE ROW LEVEL SECURITY;
       END IF;
     END $$`);
+    await q(`DO $$ BEGIN
+      IF NOT EXISTS(SELECT FROM pg_attribute WHERE attrelid='family_codes'::regclass AND attname='friend' AND NOT attisdropped) THEN
+        ALTER TABLE family_codes ADD COLUMN friend boolean NOT NULL DEFAULT false;
+      END IF;
+      IF NOT EXISTS(SELECT FROM pg_attribute WHERE attrelid='family_links'::regclass AND attname='pair' AND NOT attisdropped) THEN
+        ALTER TABLE family_links ADD COLUMN pair uuid;
+      END IF;
+    END $$`);
+    await q(`CREATE TABLE IF NOT EXISTS monitor_accounts(
+      inbox text PRIMARY KEY, owner uuid NOT NULL REFERENCES accounts ON DELETE CASCADE)`);
+    await q(`DO $$ BEGIN
+      IF EXISTS(SELECT FROM pg_class WHERE oid='monitor_accounts'::regclass AND NOT relrowsecurity) THEN
+        ALTER TABLE monitor_accounts ENABLE ROW LEVEL SECURITY;
+      END IF;
+    END $$`);
     if (pool) {
       if (
         (
@@ -158,14 +173,14 @@ export async function connect(url?: string, dir = ".data/db") {
     return token;
   }
   return {
-    async issueCode(viewer: string, label: string) {
+    async issueCode(viewer: string, label: string, friend = false) {
       const code = randomBytes(6).toString("hex").toUpperCase();
       await transaction((q) =>
         q(
-          `INSERT INTO family_codes(hash, viewer, label, expires)
-        VALUES ($1,$2,$3,now()+interval '15 minutes')
-        ON CONFLICT(viewer) DO UPDATE SET hash=excluded.hash,label=excluded.label,expires=excluded.expires`,
-          [digest(code), viewer, label],
+          `INSERT INTO family_codes(hash, viewer, label, friend, expires)
+        VALUES ($1,$2,$3,$4,now()+interval '15 minutes')
+        ON CONFLICT(viewer) DO UPDATE SET hash=excluded.hash,label=excluded.label,expires=excluded.expires,friend=excluded.friend`,
+          [digest(code), viewer, label, friend],
         ),
       );
       return { code };
@@ -175,38 +190,63 @@ export async function connect(url?: string, dir = ".data/db") {
         async (q) =>
           (
             await q(
-              "SELECT label FROM family_codes WHERE hash=$1 AND expires>now() AND viewer<>$2",
+              "SELECT label,friend FROM family_codes WHERE hash=$1 AND expires>now() AND viewer<>$2",
               [digest(code), trainer],
             )
           )[0],
       );
     },
-    share(trainer: string, code: string, label: string) {
+    share(trainer: string, code: string, label: string, friend = false) {
       return transaction(async (q) => {
         const invitation = (
           await q(
-            "DELETE FROM family_codes WHERE hash=$1 AND expires>now() AND viewer<>$2 RETURNING viewer,label",
-            [digest(code), trainer],
+            "DELETE FROM family_codes WHERE hash=$1 AND expires>now() AND viewer<>$2 AND friend=$3 RETURNING viewer,label",
+            [digest(code), trainer, friend],
           )
         )[0];
         if (!invitation) return false;
-        await q(
-          `INSERT INTO family_links(id,trainer,viewer,trainer_name,viewer_name) VALUES($1,$2,$3,$4,$5)
-          ON CONFLICT(trainer,viewer) DO UPDATE SET trainer_name=excluded.trainer_name,viewer_name=excluded.viewer_name`,
-          [randomUUID(), trainer, invitation.viewer, label, invitation.label],
-        );
+        const pair = friend ? randomUUID() : null;
+        async function link(
+          from: string,
+          to: string,
+          trainerName: string,
+          viewerName: string,
+        ) {
+          await q(
+            `INSERT INTO family_links(id,trainer,viewer,trainer_name,viewer_name,pair) VALUES($1,$2,$3,$4,$5,$6)
+          ON CONFLICT(trainer,viewer) DO UPDATE SET trainer_name=excluded.trainer_name,viewer_name=excluded.viewer_name,pair=coalesce(excluded.pair,family_links.pair)`,
+            [randomUUID(), from, to, trainerName, viewerName, pair],
+          );
+        }
+        await link(trainer, invitation.viewer, label, invitation.label);
+        if (friend)
+          await link(invitation.viewer, trainer, invitation.label, label);
         return true;
       });
     },
     revoke(owner: string, link: string) {
       return transaction((q) =>
         q(
-          "DELETE FROM family_links WHERE id=$1 AND (trainer=$2 OR viewer=$2)",
+          `DELETE FROM family_links WHERE (trainer=$2 OR viewer=$2) AND (id=$1 OR pair IN (SELECT pair FROM family_links WHERE id=$1 AND (trainer=$2 OR viewer=$2)))`,
           [link, owner],
         ),
       );
     },
-    family(owner: string): Promise<FamilyState> {
+    async shareMonitor(owner: string, admin: string, label: string) {
+      if (!admin) return false;
+      return transaction(
+        async (q) =>
+          (
+            await q(
+              `INSERT INTO family_links(id,trainer,viewer,trainer_name,viewer_name)
+      SELECT $1,$2,m.owner,$3,'Coach' FROM monitor_accounts m WHERE inbox=$4 AND m.owner<>$2
+      ON CONFLICT(trainer,viewer) DO UPDATE SET trainer_name=excluded.trainer_name RETURNING id`,
+              [randomUUID(), owner, label, digest(admin)],
+            )
+          ).length === 1,
+      );
+    },
+    family(owner: string, admin = ""): Promise<FamilyState> {
       // Only a link approved by the trainer allows a cross-account read.
       return transaction(async (q) => {
         const sharing = await q(
@@ -214,11 +254,12 @@ export async function connect(url?: string, dir = ".data/db") {
           [owner],
         );
         const rows = await q(
-          `SELECT l.id,l.trainer_name AS name,a.data->'workouts' AS workouts
+          `SELECT l.id,l.pair,l.trainer_name AS name,a.data->'workouts' AS workouts
           FROM family_links l JOIN accounts a ON a.id=l.trainer WHERE l.viewer=$1 ORDER BY l.trainer_name,l.id`,
           [owner],
         );
-        const following = rows.map(({ id, name, workouts }) => ({
+        const following = rows.map(({ id, name, workouts, pair }) => ({
+          ...(pair ? { friend: true } : {}),
           id,
           name,
           workouts: sharedWorkout
@@ -233,7 +274,28 @@ export async function connect(url?: string, dir = ".data/db") {
             .sort((a, b) => b.date.localeCompare(a.date))
             .slice(0, 30),
         }));
-        return { sharing, following };
+        const result: FamilyState = { sharing, following };
+        if (admin) {
+          const [coach] = await q(
+            "SELECT owner FROM monitor_accounts WHERE inbox=$1",
+            [digest(admin)],
+          );
+          if (coach?.owner === owner) {
+            result.roster = await q(
+              `SELECT coalesce(nullif(left(a.data->'profile'->>'name',40),''),left(a.id::text,6)) AS name,
+            l.id AS link FROM accounts a LEFT JOIN family_links l ON l.trainer=a.id AND l.viewer=$1
+            WHERE a.google IS NOT NULL AND a.id<>$1 ORDER BY name,a.id`,
+              [owner],
+            );
+          } else if (coach) {
+            const [existing] = await q(
+              "SELECT id FROM family_links WHERE trainer=$1 AND viewer=$2",
+              [owner, coach.owner],
+            );
+            result.monitor = existing?.id || "available";
+          }
+        }
+        return result;
       });
     },
     async reserveAI(amount: number, now = new Date()) {
@@ -374,6 +436,15 @@ export async function connect(url?: string, dir = ".data/db") {
             .length > 0;
         if (existing !== row.existing) return { status: "expired" };
         const token = await startSession(q, day, row.google, row.previous);
+        // The verified OAuth address is captured before redacting the approval request.
+        // Neither the editable first name nor a client-supplied role grants access.
+        if (admin && row.email.toLowerCase() === admin.toLowerCase()) {
+          await q(
+            `INSERT INTO monitor_accounts(inbox,owner) SELECT $1,id FROM accounts WHERE google=$2
+          ON CONFLICT(inbox) DO UPDATE SET owner=excluded.owner`,
+            [digest(admin), row.google],
+          );
+        }
         return { status: "approved", token };
       });
     },

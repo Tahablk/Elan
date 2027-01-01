@@ -1,3 +1,4 @@
+import { Slider, Bells, LoadHint, customWeightMax } from "./Controls";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -66,11 +67,20 @@ export function WorkoutScreen({
     [sets, record] = useState<Workout["sets"]>(draft?.sets || []),
     [load, weight] = useState(0);
   const [returnTo, setReturnTo] = useState<Stage>();
+  const [range, setRange] = useState(p.range);
   const [lens, setLens] = useState<Lens>("user");
   const [discard, askDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rest, tick] = useState(0),
-    [seconds, time] = useState(draft?.seconds || 0),
+    [seconds, time] = useState(
+      Math.max(
+        0,
+        (draft?.seconds || 0) -
+          (draft?.sets
+            .filter((s) => s.exercise === "walk")
+            .reduce((n, s) => n + (s.seconds ?? 0), 0) || 0),
+      ),
+    ),
     [cam, camera] = useState(false),
     [overlay, toggle] = useState(true),
     [frame, update] = useState<Result>(),
@@ -87,13 +97,16 @@ export function WorkoutScreen({
   const [ratings, review] = useState<NonNullable<Workout["ratings"]>>(
     draft?.ratings || {},
   );
+  const walkTime = sets
+    .filter((s) => s.exercise === "walk")
+    .reduce((n, s) => n + (s.seconds ?? 0), 0);
   const [workoutId] = useState(() => draft?.id || crypto.randomUUID());
   const [date] = useState(() => draft?.date || key(new Date()));
   const log: Workout = {
     id: workoutId,
     date,
     sets,
-    seconds,
+    seconds: seconds + walkTime,
     difficulty,
     tired,
     pain,
@@ -121,17 +134,37 @@ export function WorkoutScreen({
     intro = stage === "intro";
   const calibrated = !!frame?.calibrated;
   const timed = !!ex.timed;
+  const walking = ex.id === "walk",
+    scale = walking ? 60 : 1;
+  const [minutes, setMinutes] = useState(prescription(data, "walk").reps / 60);
+  const withLoad = !!ex.totalLoad;
+  const loadLabel = t(
+    withLoad
+      ? "Charge totale (kg)|Total load (kg)|الوزن الكلي (كغ)"
+      : "Charge par main (kg)|Load per hand (kg)|الوزن لكل يد (كغ)",
+  );
+  const loadUnit = t(
+    withLoad
+      ? "kg au total|kg total|كغ إجمالي"
+      : "kg par main|kg per hand|كغ لكل يد",
+  );
+
   const [weighted, chooseWeight] = useState(false);
   const invalidLoad =
-    !Number.isFinite(load) || load < 0 || load > 600 || (weighted && !load);
-  const unit = timed
-    ? t("secondes|seconds|ثوانٍ")
-    : t("répétitions|reps|تكرارات");
+    !Number.isFinite(load) ||
+    load < 0 ||
+    load > 600 ||
+    ((weighted || withLoad) && !load);
+  const unit = walking
+    ? t("min|min|د")
+    : timed
+      ? t("secondes|seconds|ثوانٍ")
+      : t("répétitions|reps|تكرارات");
   const recordedSet = () => ({
     exercise: ex.id,
     reps: timed ? 0 : total.current,
     ...(timed ? { seconds: total.current } : {}),
-    ...(weighted && load ? { load } : {}),
+    ...((weighted || withLoad) && load ? { load } : {}),
   });
   const speak = (line: string, priority = 1) =>
     speaker.current.say(tr(p.voice, line), priority);
@@ -139,7 +172,7 @@ export function WorkoutScreen({
     document.querySelector("dialog[open]")?.scrollTo(0, 0);
   }, [stage, index]);
   const setCount = (n: number) => {
-    total.current = Math.max(0, Math.min(500, n));
+    total.current = Math.max(0, Math.min(walking ? 7200 : 500, n));
     count(total.current);
   };
   // Snapshot before resetting the counter. React may run a queued updater
@@ -182,7 +215,8 @@ export function WorkoutScreen({
   const next = sameExercise ? ex : exercise(ids[index + 1]);
   const lastSet = sets.at(-1);
   function finish() {
-    if (!total.current || !(live || stage === "pause")) return;
+    if (!total.current || !(live || stage === "pause" || (intro && walking)))
+      return;
     appendSet();
     setCount(0);
     speaker.current.stop();
@@ -206,7 +240,10 @@ export function WorkoutScreen({
   function correctSet(delta: number) {
     if (!lastSet) return;
     const field = lastSet.seconds !== undefined ? "seconds" : "reps";
-    const value = Math.min(500, Math.max(1, (lastSet[field] ?? 0) + delta));
+    const value = Math.min(
+      walking ? 7200 : 500,
+      Math.max(scale, (lastSet[field] ?? 0) + scale * delta),
+    );
     record([...sets.slice(0, -1), { ...lastSet, [field]: value }]);
   }
   function begin(auto: boolean) {
@@ -379,7 +416,7 @@ export function WorkoutScreen({
           <div className="row">
             <strong>
               {index + 1} / {ids.length} · {t("Série|Set|مجموعة")} {round}/
-              {rx.sets} · {rx.reps} {unit}
+              {rx.sets} · {rx.reps / scale} {unit}
             </strong>
             <button
               className="icon"
@@ -401,59 +438,58 @@ export function WorkoutScreen({
       {intro && (
         <>
           <Demo id={ex.id} weighted={weighted} />
-          {ex.optionalWeights && (
-            <fieldset className="stack">
-              <legend>
-                {t(
-                  "Comment pratiquer ?|How would you like to practice?|كيف تريد التمرين؟",
-                )}
-              </legend>
-              <div className="row wrap">
-                <button
-                  className={!weighted ? "primary" : "soft"}
-                  aria-pressed={!weighted}
-                  onClick={() => {
-                    chooseWeight(false);
-                    weight(0);
-                  }}
-                >
-                  {t("Sans poids|Without weights|دون أوزان")}
-                </button>
-                <button
-                  className={weighted ? "primary" : "soft"}
-                  aria-pressed={weighted}
-                  onClick={() => chooseWeight(true)}
-                >
-                  {t("Avec haltères|With dumbbells|بأثقال يدوية")}
-                </button>
-              </div>
-              {!weighted && (
-                <small>
+          {ex.optionalWeights &&
+            !p.limits.includes("arm") &&
+            p.gear.includes("dumbbell") && (
+              <fieldset className="stack">
+                <legend>
                   {t(
-                    "Sans charge, apprenez le geste à votre rythme.|Without added load, learn the movement at your own pace.|دون وزن إضافي تعلم الحركة على مهلك.",
+                    "Comment pratiquer ?|How would you like to practice?|كيف تريد التمرين؟",
                   )}
-                </small>
+                </legend>
+                <div className="row wrap">
+                  <button
+                    className={!weighted ? "primary" : "soft"}
+                    aria-pressed={!weighted}
+                    onClick={() => {
+                      chooseWeight(false);
+                      weight(0);
+                    }}
+                  >
+                    {t("Sans poids|Without weights|دون أوزان")}
+                  </button>
+                  <button
+                    className={weighted ? "primary" : "soft"}
+                    aria-pressed={weighted}
+                    onClick={() => chooseWeight(true)}
+                  >
+                    {t("Avec haltères|With dumbbells|بأثقال يدوية")}
+                  </button>
+                </div>
+                {!weighted && (
+                  <small>
+                    {t(
+                      "Sans charge, apprenez le geste à votre rythme.|Without added load, learn the movement at your own pace.|دون وزن إضافي تعلم الحركة على مهلك.",
+                    )}
+                  </small>
+                )}
+              </fieldset>
+            )}
+          {(ex.optionalWeights || withLoad) && <LoadHint id={ex.id} />}
+          {(weighted || withLoad) && (
+            <div className="stack">
+              {!withLoad && (
+                <Bells selected={[load]} choose={weight} options={p.weights} />
               )}
-            </fieldset>
-          )}
-          {weighted && (
-            <label>
-              {t("Charge par main (kg)|Load per hand (kg)|وزن لكل يد (كغ)")}
-              <input
-                type="number"
-                min="0.1"
-                max="600"
-                step=".1"
-                list="loads"
-                value={load || ""}
-                onChange={(e) => weight(+e.target.value)}
+              <Slider
+                label={loadLabel}
+                unit="kg"
+                value={load}
+                change={weight}
+                max={Math.max(withLoad ? 150 : customWeightMax, ...p.weights)}
+                step={0.1}
               />
-              <datalist id="loads">
-                {p.weights.map((w) => (
-                  <option key={w} value={w} />
-                ))}
-              </datalist>
-            </label>
+            </div>
           )}
           <audio
             key={ex.id}
@@ -495,7 +531,14 @@ export function WorkoutScreen({
             </strong>
           )}
           <p>{t(ex.tip)}</p>
-          {timed && (
+          {timed && ex.id !== "hang" && !walking && (
+            <small>
+              {t(
+                "Installez-vous avant de lancer le chronomètre.|Get into position before starting the timer.|خذ وضعيتك قبل بدء المؤقت.",
+              )}
+            </small>
+          )}
+          {ex.id === "hang" && (
             <p>
               {t(
                 "Maintien chronométré. Le temps s’arrête si les bras ne sont plus visibles. La caméra ne confirme pas que vous êtes suspendu.|Timed hold. Time pauses when your arms leave view. The camera cannot confirm that you are hanging.|ثبات بوقت محدد يتوقف عند اختفاء الذراعين. لا تؤكد الكاميرا أنك معلق.",
@@ -505,6 +548,16 @@ export function WorkoutScreen({
           {tracking && (
             <>
               <strong>{t(cues[tracking.view])}</strong>
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  checked={range <= 0.7}
+                  onChange={(e) => setRange(e.target.checked ? 0.7 : 0.85)}
+                />
+                {t(
+                  "Compter les petits mouvements|Count shorter movements|عد الحركات القصيرة",
+                )}
+              </label>
               {["row", "triceps"].includes(ex.id) && (
                 <small>
                   {t(
@@ -521,26 +574,52 @@ export function WorkoutScreen({
               <p className="guideNote">{t(guideNote)}</p>
             </>
           )}
-          <div className={"startChoices" + (!sets.length ? " firstSet" : "")}>
-            {tracking && (
+          {walking ? (
+            <>
+              <Slider
+                label={t(
+                  "Minutes de marche effectuées|Minutes walked|دقائق المشي الفعلية",
+                )}
+                min={1}
+                max={120}
+                value={minutes}
+                change={setMinutes}
+                unit={unit}
+              />
               <button
                 className="primary"
-                disabled={invalidLoad}
-                onClick={() => begin(true)}
+                onClick={() => {
+                  setCount(minutes * 60);
+                  finish();
+                }}
               >
-                <Camera />
-                {t("Démarrer avec caméra|Start with camera|ابدأ بالكاميرا")}
+                {t("Valider ma marche|Log my walk|سجل مشيي")}
               </button>
-            )}
-            <button
-              className={tracking ? "soft" : "primary"}
-              disabled={invalidLoad}
-              onClick={() => begin(false)}
-            >
-              {tracking ? <CameraOff /> : <Play />}
-              {t("Démarrer sans caméra|Start without camera|ابدأ بدون كاميرا")}
-            </button>
-          </div>
+            </>
+          ) : (
+            <div className={"startChoices" + (!sets.length ? " firstSet" : "")}>
+              {tracking && (
+                <button
+                  className="primary"
+                  disabled={invalidLoad}
+                  onClick={() => begin(true)}
+                >
+                  <Camera />
+                  {t("Démarrer avec caméra|Start with camera|ابدأ بالكاميرا")}
+                </button>
+              )}
+              <button
+                className={tracking ? "soft" : "primary"}
+                disabled={invalidLoad}
+                onClick={() => begin(false)}
+              >
+                {tracking ? <CameraOff /> : <Play />}
+                {t(
+                  "Démarrer sans caméra|Start without camera|ابدأ بدون كاميرا",
+                )}
+              </button>
+            </div>
+          )}
           {!p.setup && sets.length === 0 && (
             <button
               className="link"
@@ -554,8 +633,13 @@ export function WorkoutScreen({
               )}
             </button>
           )}
-          {index < ids.length - 1 && (
-            <button onClick={() => change(index + 1)}>
+          {ids.length > 1 && (
+            <button
+              className="danger skipExercise"
+              onClick={() =>
+                index < ids.length - 1 ? change(index + 1) : stop()
+              }
+            >
               {t("Passer cet exercice|Skip exercise|تخطي التمرين")}
             </button>
           )}
@@ -566,6 +650,7 @@ export function WorkoutScreen({
         <>
           {cam && live && tracking && (
             <CameraView
+              range={range}
               lens={lens}
               onLensChange={setLens}
               config={tracking}
@@ -595,7 +680,7 @@ export function WorkoutScreen({
               }}
             />
           )}
-          <div className="counter row">
+          <div className="counter row" dir="ltr">
             <button
               className="soft"
               aria-label="-1"
@@ -603,7 +688,7 @@ export function WorkoutScreen({
             >
               <Minus />
             </button>
-            <strong>
+            <strong dir="ltr">
               {reps} / {rx.reps} {timed && t("s|s|ث")}
             </strong>
             <button
@@ -614,6 +699,17 @@ export function WorkoutScreen({
               <Plus />
             </button>
           </div>
+          {!cam && !timed && (
+            <input
+              type="range"
+              dir="ltr"
+              aria-label={unit}
+              min={0}
+              max={Math.max(30, reps)}
+              value={reps}
+              onChange={(e) => setCount(+e.target.value)}
+            />
+          )}
           <div role="status" className="cue" aria-atomic="false">
             {t(
               live && cue === "position" && tracking
@@ -678,30 +774,49 @@ export function WorkoutScreen({
               {t("Série|Set|مجموعة")} {round}/{rx.sets}{" "}
               {t("terminée|complete|مكتملة")}
             </h2>
-            <div className="row">
+            <div className="row" dir="ltr">
               <button
                 className="soft"
                 aria-label="-1"
-                disabled={(lastSet.seconds ?? lastSet.reps) <= 1}
+                disabled={(lastSet.seconds ?? lastSet.reps) <= scale}
                 onClick={() => correctSet(-1)}
               >
                 <Minus />
               </button>
               <strong>
-                {lastSet.seconds ?? lastSet.reps} {unit}
+                {(lastSet.seconds ?? lastSet.reps) / scale} {unit}
               </strong>
               <button
                 className="soft"
                 aria-label="+1"
-                disabled={(lastSet.seconds ?? lastSet.reps) >= 500}
+                disabled={
+                  (lastSet.seconds ?? lastSet.reps) >= (walking ? 7200 : 500)
+                }
                 onClick={() => correctSet(1)}
               >
                 <Plus />
               </button>
             </div>
+            <input
+              type="range"
+              dir="ltr"
+              aria-label={unit}
+              min={1}
+              max={
+                walking
+                  ? 120
+                  : Math.max(timed ? 60 : 30, lastSet.seconds ?? lastSet.reps)
+              }
+              value={(lastSet.seconds ?? lastSet.reps) / scale}
+              onChange={(e) =>
+                correctSet(
+                  +e.target.value - (lastSet.seconds ?? lastSet.reps) / scale,
+                )
+              }
+            />
             {lastSet.load && (
               <strong>
-                {lastSet.load} {t("kg par main|kg per hand|كغ لكل يد")}
+                {lastSet.load} {loadUnit}
               </strong>
             )}
           </div>
@@ -724,11 +839,14 @@ export function WorkoutScreen({
                 <p>
                   {t("Série|Set|مجموعة")} {sameExercise ? round + 1 : 1}/
                   {prescription(data, next.id).sets} ·{" "}
-                  {prescription(data, next.id).reps}{" "}
+                  {prescription(data, next.id).reps /
+                    (next.id === "walk" ? 60 : 1)}{" "}
                   {t(
-                    next.timed
-                      ? "secondes|seconds|ثوانٍ"
-                      : "répétitions|reps|تكرارات",
+                    next.id === "walk"
+                      ? "min|min|د"
+                      : next.timed
+                        ? "secondes|seconds|ثوانٍ"
+                        : "répétitions|reps|تكرارات",
                   )}
                 </p>
               </div>
@@ -797,11 +915,12 @@ export function WorkoutScreen({
                 : "séries|sets|مجموعات",
             )}{" "}
             · {sets.reduce((n, s) => n + s.reps, 0)}{" "}
-            {t("répétitions|reps|تكرارات")} · {seconds} {t("s|s|ث")}
+            {t("répétitions|reps|تكرارات")} · {Math.floor(log.seconds / 60)} min{" "}
+            {log.seconds % 60} {t("s|s|ث")}
           </strong>
-          {sets.some((s) => s.seconds) && (
+          {sets.some((s) => s.seconds && s.exercise !== "walk") && (
             <p>
-              {sets.reduce((n, s) => n + (s.seconds || 0), 0)}{" "}
+              {sets.reduce((n, s) => n + (s.seconds || 0), 0) - walkTime}{" "}
               {t("secondes de maintien|seconds held|ثوانٍ من الثبات")}
             </p>
           )}
@@ -817,36 +936,51 @@ export function WorkoutScreen({
               )}
             </p>
           )}
-          {sets.map((s, i) => (
-            <label className="row" key={i}>
-              {t(exercise(s.exercise).name)}{" "}
-              {s.load ? " · " + s.load + " kg" : ""} ·{" "}
-              {s.seconds !== undefined
-                ? t("secondes|seconds|ثوانٍ")
-                : t("répétitions|reps|تكرارات")}
-              <input
-                className="quantity"
-                type="number"
-                value={(s.seconds ?? s.reps) || ""}
-                onChange={(e) =>
-                  record(
-                    sets.map((a, j) =>
-                      i === j
-                        ? {
-                            ...a,
-                            [s.seconds !== undefined ? "seconds" : "reps"]:
-                              Math.max(
-                                0,
-                                Math.min(500, Math.round(+e.target.value)),
-                              ),
-                          }
-                        : a,
-                    ),
-                  )
+          {sets.map((s, i) => {
+            const walk = s.exercise === "walk",
+              factor = walk ? 60 : 1;
+            const updateSet = (amount: number) =>
+              record(
+                sets.map((a, j) =>
+                  j === i
+                    ? {
+                        ...a,
+                        [s.seconds !== undefined ? "seconds" : "reps"]:
+                          amount * factor,
+                      }
+                    : a,
+                ),
+              );
+            return (
+              <Slider
+                key={i}
+                label={
+                  i +
+                  1 +
+                  ". " +
+                  t(exercise(s.exercise).name) +
+                  (s.load ? " · " + s.load + " kg" : "")
                 }
+                unit={t(
+                  walk
+                    ? "min|min|د"
+                    : s.seconds !== undefined
+                      ? "s|s|ث"
+                      : "rép.|reps|تكرارات",
+                )}
+                value={(s.seconds ?? s.reps) / factor}
+                max={
+                  walk
+                    ? 120
+                    : Math.max(
+                        s.seconds !== undefined ? 60 : 30,
+                        s.seconds ?? s.reps,
+                      )
+                }
+                change={updateSet}
               />
-            </label>
-          ))}
+            );
+          })}
           {observations.map((s) => (
             <p key={s}>{t(cues[s as keyof typeof cues])}</p>
           ))}

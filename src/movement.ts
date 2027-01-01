@@ -89,13 +89,13 @@ function framing(
   if (!points.length) return "frame";
   if (view === "arms") return;
   const [a, b, h, k] = [11, 12, 23, 24].map((i) => points[i]);
-  if (![a, b, h, k].every((p) => score(p) > 0.55)) return "bodyVisible";
+  if (![a, b, h, k].every((p) => score(p) > 0.47)) return "bodyVisible";
   const torso = (distance(a, h, ratio) + distance(b, k, ratio)) / 2;
-  if (torso < 0.13) return "nearer";
-  if (torso > 0.62) return "farther";
+  if (torso < 0.11) return "nearer";
+  if (torso > 0.7) return "farther";
   const spread = (Math.abs(a.x - b.x) * ratio) / torso;
-  if (view === "side" && spread > 0.62) return "side";
-  if (view === "front" && spread < 0.55) return "front";
+  if (view === "side" && spread > 0.65) return "side";
+  if (view === "front" && spread < 0.46) return "front";
 }
 export const framed = (
   points: Point[],
@@ -258,7 +258,7 @@ export class Counter {
     }
     const input = sides[side],
       confidence = strengths[side];
-    if (confidence < 0.7)
+    if (confidence < 0.6)
       return this.lost(joints.includes(25) ? "legVisible" : "armVisible");
     const upper = distance(input[0], input[1], ratio);
     if (upper < 0.055) return this.lost("nearer");
@@ -289,9 +289,9 @@ export class Counter {
       calibrated: this.phase !== "setup",
       atStart:
         this.phase === "out" &&
-        Math.abs(progress) <= 0.18 &&
-        (value - start) * sign <= 4 &&
-        Math.abs(this.base - value) <= 14,
+        Math.abs(progress) <= 0.25 &&
+        (value - start) * sign <= 12 &&
+        Math.abs(this.base - value) <= 19,
       progress: Math.max(0, Math.min(1, progress)),
       side,
     });
@@ -299,17 +299,17 @@ export class Counter {
       const relaxed = measure === "curl" && c.y - b.y < upper * 0.42;
       if (
         relaxed ||
-        (value - start) * sign > 0 ||
-        Math.abs(this.anchor - value) > 8
+        (value - start) * sign > 9 ||
+        Math.abs(this.anchor - value) > 11
       ) {
         this.anchor = value;
         this.stable = 0;
         return result(
-          relaxed ? "lower" : (value - start) * sign > 0 ? "position" : "ready",
+          relaxed ? "lower" : (value - start) * sign > 9 ? "position" : "ready",
         );
       }
       if (!this.stable) this.stable = t;
-      if (t - this.stable < 500) return result("ready");
+      if (t - this.stable < 350) return result("ready");
       this.base = value;
       this.origin = this.smooth;
       this.phase = "out";
@@ -358,7 +358,7 @@ export class Counter {
       this.peak = Math.max(this.peak, progress);
       if (progress >= 1) {
         if (!this.endSince) this.endSince = t;
-        if (t - this.endSince >= 110 && t - this.began >= 240) {
+        if (t - this.endSince >= 65 && t - this.began >= 180) {
           this.phase = "back";
           this.since = t;
         }
@@ -371,7 +371,7 @@ export class Counter {
       }
     }
     if (this.phase === "back") {
-      if (progress <= 0.19 && t - this.since >= 240) {
+      if (progress <= 0.26 && t - this.since >= 190) {
         this.phase = "out";
         this.peak = this.endSince = 0;
         return result(t - this.began < 1050 ? "slow" : "rep", true);

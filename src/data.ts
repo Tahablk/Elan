@@ -6,6 +6,8 @@ const list = z.array(name).max(100);
 const weight = z.number().positive().max(600);
 const profile = z.object({
   name,
+  routine: z.enum(["custom", "fourThree", "assessed"]).optional(),
+  testedExercises: z.array(id).max(32).optional(),
   gender: z.enum(["woman", "man"]).nullable().default(null),
   age: z.number().int().min(18).max(120).nullable(),
   height: z.number().positive().max(300).nullable(),
@@ -30,7 +32,7 @@ const set = z.object({
   exercise: id,
   reps: z.number().int().min(0).max(500),
   load: weight.optional(),
-  seconds: z.number().int().min(0).max(500).optional(),
+  seconds: z.number().int().min(0).max(7200).optional(),
 });
 const workout = z.object({
   id,
@@ -43,10 +45,22 @@ const workout = z.object({
   pain: z.boolean(),
   observations: list,
 });
+const check = z.object({
+  date,
+  exercise: id,
+  load: weight.or(z.literal(0)),
+  reps: z.number().int().min(1).max(15),
+  effort: z.enum(["easy", "ok", "hard"]),
+  afterWorkout: id.nullable().optional(),
+});
+export type CheckResult = z.infer<typeof check>;
+export type AssessmentDraft = Record<string, CheckResult | null>;
 export const schema = z.object({
   profile,
   plans: z.record(date, z.array(id).max(30)),
   workouts: z.array(workout),
+  checks: z.array(check).optional(),
+  assessmentDraft: z.record(id, check.nullable()).nullable().optional(),
   measurements: z.array(z.object({ date, weight })),
 });
 export type Data = z.infer<typeof schema>;
@@ -69,7 +83,7 @@ export function initial(day: number): Data {
       volume: 0.85,
       cloud: false,
       large: false,
-      range: 1,
+      range: 0.85,
       goal: "strength",
       experience: false,
       days: [day, (day + 2) % 7, (day + 4) % 7],
@@ -111,6 +125,11 @@ export const sharedWorkout = workout
   });
 export type FamilyLink = { id: string; name: string };
 export type FamilyState = {
+  roster?: { name: string; link: string | null }[];
+  monitor?: string;
   sharing: FamilyLink[];
-  following: (FamilyLink & { workouts: z.infer<typeof sharedWorkout>[] })[];
+  following: (FamilyLink & {
+    friend?: boolean;
+    workouts: z.infer<typeof sharedWorkout>[];
+  })[];
 };
