@@ -28,7 +28,7 @@ Open **Bilan musculaire** on the home screen. Record a comfortable number of rep
 
 ## Home screen shortcut
 
-Share [the Élan install page](https://elan-training-40.vercel.app/install) and open it in the phone browser. Follow the install prompt or the steps shown for Safari or Chrome. Launch from the icon to open the web app in its own window. Account access and saving require a connection. A new sign-in still requires approval.
+Share [the Élan install page](https://elan-training-40.vercel.app/install) and open it in the phone browser. Follow the install prompt or the steps shown for Safari or Chrome. Launch from the icon to open the web app in its own window. Account access and saving require a connection. The first sign-in needs approval.
 
 ## Free mode
 
@@ -58,11 +58,11 @@ Run `npm test`, `npm run build` and `node tests/production.mjs` before deploymen
 
 ### Sign-in approval
 
-On Vercel, or with Google enabled in production, Élan requires approval for each Google sign-in, including first registration. For local testing copy .env.example to .env and restart Node. Register the exact local callback http://localhost:5173/api/callback and set APPROVAL_EMAIL to enable supervised mode in development. Store credentials only on the server.
+On Vercel, or with Google enabled in production, Élan requires approval for the first sign-in to each Google account. Later sign-ins open immediately and email a notice to the owner. For local testing copy .env.example to .env and restart Node. Register the exact local callback http://localhost:5173/api/callback and set APPROVAL_EMAIL to enable supervised mode in development. Store credentials only on the server.
 
 - Set APPROVAL_EMAIL to the owner's inbox and RESEND_API_KEY to a [sending-only key](https://resend.com/docs/dashboard/api-keys/permissions). With the [default sender](https://resend.com/docs/guides/neon-integration), this inbox must match the Resend account. Redeploy after configuration. GOOGLE_ALLOWED_EMAILS optionally restricts applicants before review. No access is granted if email delivery fails.
 - The owner receives the verified Google email address and a reference. Check both with the applicant and choose **Autoriser** or **Refuser**. Keep the link private. Anyone with the link can decide that request. It expires in 15 minutes. A separate HttpOnly browser cookie is required to complete the sign-in. Only digests of the two random tokens are stored. Opening a link alone grants no access.
-- Keep the applicant's tab open while waiting. The account is created or restored only after approval. An accessible legacy guest cookie can carry a guest's history into a new account. Existing Google sessions last up to 90 days. Signing out or changing devices needs a fresh approval. Signed-out users have no guest access in supervised mode. Older local guest-only development configurations remain available.
+- Keep the applicant's tab open while waiting. The account is created or restored only after approval. An accessible legacy guest cookie can carry a guest's history into a new account. Existing Google sessions last up to 90 days. Signing out or changing devices starts a new Google sign-in, which emails the owner without asking for approval again. If notification delivery fails, the approved user can still sign in. Signed-out users have no guest access in supervised mode. Older local guest-only development configurations remain available.
 - Requests are limited to four per Google identity and 24 overall per 15 minutes. Expired records are removed when the next request arrives. Family sharing still requires separate consent.
 
 - **Optional cloud features** are disabled by default. Keep ENABLE_PAID_AI unset or false for the free family setup. The training guide runs locally.

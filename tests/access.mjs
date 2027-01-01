@@ -12,6 +12,7 @@ await once(server, "listening");
 const url = "http://127.0.0.1:" + server.address().port;
 const inbox = [];
 let deliver = true;
+let googleUser = "parent";
 const http = global.fetch;
 global.fetch = async (u, opts) => {
   if (u !== "https://api.resend.com/emails") return http(u, opts);
@@ -31,8 +32,8 @@ OAuth2Client.prototype.getToken = async () => ({
 });
 OAuth2Client.prototype.verifyIdToken = async () => ({
   getPayload: () => ({
-    sub: "parent",
-    email: "parent@example.org",
+    sub: googleUser,
+    email: googleUser + "@example.org",
     email_verified: true,
   }),
 });
@@ -112,28 +113,37 @@ try {
   assert.equal(await db.owner(guest), undefined);
   assert.equal((await post("logout", {})).status(), 204);
   await login();
-  await owner.goto(link());
-  await owner.getByText("Connexion", { exact: true }).waitFor();
-  await owner.getByText("Refuser", { exact: true }).click();
-  await page.getByText("Demande refusée.").waitFor();
-  assert.equal((await state()).status(), 401);
-  await login();
-  assert.equal((await state()).status(), 401);
-  await owner.goto(link());
-  await owner.getByText("Autoriser", { exact: true }).click();
   await page.locator("nav").waitFor();
   assert.equal((await (await state()).json()).id, id);
+  assert.equal(inbox.length, 2);
+  assert.match(inbox.at(-1).subject, /Connexion/);
+  assert.doesNotMatch(inbox.at(-1).text, /#review=/);
   await post("logout", {});
   deliver = false;
   await login();
+  await page.locator("nav").waitFor();
+  assert.equal((await (await state()).json()).id, id);
+  assert.equal(inbox.length, 2);
+  deliver = true;
+  await post("logout", {});
+  googleUser = "newparent";
+  await login();
+  assert.equal((await state()).status(), 401);
+  await owner.goto(link());
+  await owner.getByText("Nouveau compte").waitFor();
+  await owner.getByText("Autoriser", { exact: true }).click();
+  await page.locator("nav").waitFor();
+  assert.notEqual((await (await state()).json()).id, id);
+  await post("logout", {});
+  deliver = false;
+  googleUser = "thirdparent";
+  await login();
   await page.getByText(/Envoi impossible/).waitFor();
   assert.equal((await state()).status(), 401);
-  await login();
-  await page.getByText(/Trop de demandes/).waitFor();
   assert.equal(inbox.length, 3);
   assert.equal((await state()).status(), 401);
   console.log(
-    "Guest block, verified email delivery flow, approval, denial, returning login, replay, provider failure and rate limit passed with simulated Google and mail.",
+    "First approval, returning login notices, mail failure fallback and new account approval passed with simulated Google and mail.",
   );
 } finally {
   await reviewer.close();

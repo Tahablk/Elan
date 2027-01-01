@@ -1,5 +1,5 @@
 import express from "express";
-import { sendApproval } from "./approval.js";
+import { sendApproval, sendLoginNotice } from "./approval.js";
 import { OAuth2Client } from "google-auth-library";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -147,6 +147,18 @@ export function createApi(
         const owner = await database.owner(session);
         if (supervised) {
           if (!configured) return res.redirect("/?auth=unavailable");
+          if (await database.approvedGoogle(user.sub)) {
+            const token = await database.open(new Date().getDay(), user.sub);
+            await database.logout(session);
+            res.cookie("session", token, { ...cookie, maxAge: 90 * 86400000 });
+            res.clearCookie("pending", cookie);
+            try {
+              await sendLoginNotice(mailKey, admin, user.email);
+            } catch (error) {
+              console.error("Élan login notice failed", error);
+            }
+            return res.redirect("/");
+          }
           const request = await database.requestLogin(
             user.sub,
             user.email,

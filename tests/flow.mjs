@@ -73,7 +73,9 @@ try {
   const install = "Installer Élan";
   assert.equal(await page.locator(".installer, .installApp").count(), 0);
   await page.goto(url + "/install");
-  await text(install);
+  await text("Chrome · Android");
+  await click("Copier le lien");
+  await text("Lien copié");
   await page.evaluate(() => {
     const e = new Event("beforeinstallprompt", { cancelable: true });
     e.prompt = async () => {
@@ -81,6 +83,7 @@ try {
     };
     window.dispatchEvent(e);
   });
+  await text(install);
   await click(install);
   assert.ok(await page.evaluate(() => window.invoked));
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));

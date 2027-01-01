@@ -356,6 +356,11 @@ export async function connect(url?: string, dir = ".data/db") {
     open(day: number, google?: string, previous?: string) {
       return transaction((q) => startSession(q, day, google, previous));
     },
+    approvedGoogle(google: string) {
+      return transaction(async (q) =>
+        (await q("SELECT 1 FROM accounts WHERE google=$1", [google])).length > 0,
+      );
+    },
     async requestLogin(
       google: string,
       email: string,

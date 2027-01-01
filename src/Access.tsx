@@ -5,7 +5,7 @@ import { tr, type Lang } from "./data";
 
 const messages: Record<string, string> = {
   login:
-    "Connectez-vous avec Google. Le responsable recevra votre adresse e-mail et devra approuver chaque nouvelle connexion. Il verra votre prénom. Vous choisissez de partager vos séances.|Sign in with Google. The owner will receive your email address and must approve each new sign-in. The owner sees your first name. Workout sharing is optional.|سجّل الدخول عبر جوجل. سيتلقى المسؤول عنوان بريدك الإلكتروني وعليه الموافقة على كل تسجيل دخول جديد. سيرى اسمك الأول ومشاركة التمارين اختيارية.",
+    "Connectez-vous avec Google. Le responsable approuve votre premier accès, puis reçoit un avis lors de vos prochaines connexions. Il verra votre prénom. Vous choisissez de partager vos séances.|Sign in with Google. The owner approves your first access, then receives a notice when you sign in again. The owner sees your first name. Workout sharing is optional.|سجّل الدخول عبر جوجل. يوافق المسؤول على دخولك الأول ثم يتلقى إشعاراً عند تسجيل الدخول مرة أخرى. يرى اسمك الأول ومشاركة التمارين اختيارية.",
   pending:
     "La demande a été envoyée. Laissez cette page ouverte. Votre séance sera accessible dès que le responsable acceptera. La demande expire dans 15 minutes.|Request sent. Leave this page open. Your training will open once the owner approves. The request expires in 15 minutes.|أُرسل الطلب. اترك هذه الصفحة مفتوحة حتى يوافق المسؤول. تنتهي صلاحية الطلب بعد 15 دقيقة.",
   denied: "Demande refusée.|Request denied.|رُفض الطلب.",

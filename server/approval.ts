@@ -38,3 +38,21 @@ export async function sendApproval(
   });
   if (!response.ok) throw Error("Delivery failed");
 }
+
+export async function sendLoginNotice(key: string, admin: string, email: string) {
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + key,
+    },
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({
+      from: "Élan <onboarding@resend.dev>",
+      to: [admin],
+      subject: "Élan · Connexion · " + email,
+      text: "Connexion à Élan avec le compte Google " + email + ". Ce compte a déjà été approuvé. Aucune action n’est nécessaire.",
+    }),
+  });
+  if (!response.ok) throw Error("Login notice delivery failed");
+}
