@@ -1,0 +1,524 @@
+import { useState, useRef, useEffect } from "react";
+import {
+  api,
+  confirmDelete,
+  Languages,
+  Modal,
+  privacy,
+  safety,
+  useApp,
+} from "./ui";
+import { tr, week, type Profile } from "./data";
+import {
+  catalog,
+  eligible,
+  exercise,
+  gear,
+  goals,
+  limits,
+  plan,
+} from "./library";
+import { Speaker } from "./voice";
+export function Settings({ close }: { close: () => void }) {
+  const { data, p, id, google, signed, speech, save } = useApp();
+  const [draft, set] = useState({ ...p }),
+    [step, next] = useState(0),
+    [extra, add] = useState(""),
+    [weights, setWeights] = useState(p.weights.join(" ")),
+    [notice, message] = useState("");
+  const sample = useRef<Speaker | null>(null);
+  useEffect(
+    () => () => sample.current?.stop(),
+    [step, draft.voice, draft.volume],
+  );
+  const update = (patch: Partial<Profile>) => set({ ...draft, ...patch });
+  const t = (s: string) => tr(draft.lang, s);
+  function choices(
+    k: "gear" | "limits" | "avoid",
+    options: Record<string, string>,
+  ) {
+    return (
+      <div className="wrap">
+        {Object.entries(options).map(([v, label]) => (
+          <label key={v} className="choice">
+            <input
+              type="checkbox"
+              checked={draft[k].includes(v)}
+              onChange={(e) =>
+                update({
+                  [k]: e.target.checked
+                    ? [...draft[k], v]
+                    : draft[k].filter((i) => i !== v),
+                })
+              }
+            />
+            {t(label)}
+          </label>
+        ))}
+      </div>
+    );
+  }
+  const custom = draft.gear.filter((g) => !(g in gear));
+  const parsed = weights.trim()
+    ? weights
+        .trim()
+        .split(/[ ;]+/)
+        .map((x) => Number(x.replace(",", ".")))
+    : [];
+  const valid = parsed.length <= 50 && parsed.every((w) => w > 0 && w <= 600);
+  const fresh = {
+    ...data,
+    profile: { ...draft, weights: parsed, setup: true },
+    plans:
+      JSON.stringify([
+        p.days,
+        p.goal,
+        p.minutes,
+        p.experience,
+        p.gear,
+        p.limits,
+        p.avoid,
+      ]) ===
+      JSON.stringify([
+        draft.days,
+        draft.goal,
+        draft.minutes,
+        draft.experience,
+        draft.gear,
+        draft.limits,
+        draft.avoid,
+      ])
+        ? data.plans
+        : {},
+  };
+  const steps = [
+    "Mon profil|My profile|ملفي",
+    "Planning et matériel|Schedule and equipment|الجدول والمعدات",
+    "Mouvements|Movement|الحركة",
+    "Mon programme|My plan|برنامجي",
+  ];
+  async function remove(history: boolean) {
+    if (!confirm(t(confirmDelete))) return;
+    if (history) {
+      if (await save({ ...data, workouts: [], measurements: [] })) close();
+      return;
+    }
+    try {
+      await api("account", { id }, "DELETE");
+      location.reload();
+    } catch {
+      message(t("Réessayez|Retry|حاول مجدداً"));
+    }
+  }
+  return (
+    <Modal title={t(steps[step]) + " · " + (step + 1) + "/4"} close={close}>
+      <div className="stack" dir={draft.lang === "ar" ? "rtl" : "ltr"}>
+        {step === 0 && (
+          <>
+            <p>
+              {t(
+                "Pour les adultes de 40 ans et plus. Le programme s’adapte à vos capacités, votre matériel et vos retours.|For adults 40 and up. Your plan adapts to your abilities, equipment and feedback.|للبالغين من عمر ٤٠ عاماً فما فوق. تتكيف الخطة مع قدراتك ومعداتك وتقييمك.",
+              )}
+            </p>
+            <Languages
+              language={draft.lang}
+              change={(lang) =>
+                update({
+                  lang,
+                  voice: draft.voice === draft.lang ? lang : draft.voice,
+                })
+              }
+            />
+            <label>
+              {t("Prénom|First name|الاسم")}
+              <input
+                maxLength={50}
+                value={draft.name}
+                onChange={(e) => update({ name: e.target.value })}
+              />
+            </label>
+            <fieldset>
+              <legend>
+                {t(
+                  "Genre et photo d’accueil *|Gender and home photo *|الجنس وصورة الصفحة الرئيسية *",
+                )}
+              </legend>
+              <div className="wrap">
+                {(
+                  [
+                    ["woman", "Femme|Woman|امرأة"],
+                    ["man", "Homme|Man|رجل"],
+                    [null, "Non précisé|Unspecified|غير محدد"],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button
+                    type="button"
+                    className={draft.gender === v ? "primary" : "soft"}
+                    key={label}
+                    aria-pressed={draft.gender === v}
+                    onClick={() => update({ gender: v })}
+                  >
+                    {t(label)}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="columns">
+              {(["age", "height", "weight"] as const).map((field, i) => (
+                <label key={field}>
+                  {t(
+                    [
+                      "Âge *|Age *|العمر *",
+                      "Taille (cm) *|Height (cm) *|الطول (سم) *",
+                      "Poids (kg) *|Weight (kg) *|الوزن (كغ) *",
+                    ][i],
+                  )}
+                  <input
+                    type="number"
+                    value={draft[field] || ""}
+                    onChange={(e) =>
+                      update({
+                        [field]:
+                          e.target.value === "" ? null : Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+            <small>{t("* Facultatif|* Optional|* اختياري")}</small>
+            <label>
+              {t("Objectif|Goal|الهدف")}
+              <select
+                value={draft.goal}
+                onChange={(e) =>
+                  update({ goal: e.target.value as Profile["goal"] })
+                }
+              >
+                {Object.entries(goals).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {t(v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={draft.experience}
+                onChange={() => update({ experience: !draft.experience })}
+              />
+              {t(
+                "Je pratique régulièrement|I exercise regularly|أتمرن بانتظام",
+              )}
+            </label>
+            <details open={p.setup}>
+              <summary>
+                {t(
+                  "Voix et accessibilité|Voice and accessibility|الصوت وإمكانية الوصول",
+                )}
+              </summary>
+              <div className="stack">
+                <label>
+                  {t("Voix du coach|Coach voice|صوت المدرب")}
+                  <select
+                    value={draft.voice}
+                    onChange={(e) =>
+                      update({ voice: e.target.value as Profile["voice"] })
+                    }
+                  >
+                    <option value="fr">Français</option>
+                    <option value="en">English</option>
+                    <option value="ar">العربية</option>
+                  </select>
+                </label>
+                <label>
+                  {t("Volume|Volume|مستوى الصوت")}{" "}
+                  {Math.round(draft.volume * 100)}%
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step=".05"
+                    value={draft.volume}
+                    onChange={(e) => update({ volume: +e.target.value })}
+                  />
+                </label>
+                {speech && (
+                  <label className="choice">
+                    <input
+                      type="checkbox"
+                      checked={draft.cloud}
+                      onChange={() => update({ cloud: !draft.cloud })}
+                    />
+                    {t(
+                      "Si nécessaire, envoyer les phrases à Google Cloud pour la voix|If needed, send cues to Google Cloud for speech|عند الحاجة أرسل العبارات إلى جوجل كلاود للنطق",
+                    )}
+                  </label>
+                )}
+                <button
+                  className="soft"
+                  disabled={!draft.volume}
+                  onClick={() => {
+                    sample.current?.stop();
+                    sample.current = new Speaker(
+                      draft.voice,
+                      draft.volume,
+                      false,
+                      () =>
+                        message(
+                          t(
+                            "Voix indisponible|Voice unavailable|الصوت غير متاح",
+                          ),
+                        ),
+                    );
+                    sample.current.explain("warm");
+                  }}
+                >
+                  {t(
+                    "Tester la voix du coach|Test coach voice|تجربة صوت المدرب",
+                  )}
+                </button>
+                <label className="choice">
+                  <input
+                    type="checkbox"
+                    checked={draft.large}
+                    onChange={() => update({ large: !draft.large })}
+                  />
+                  {t("Texte agrandi|Large text|نص كبير")}
+                </label>
+              </div>
+            </details>
+          </>
+        )}
+        {step === 1 && (
+          <>
+            <h3>{t("Jours d’entraînement|Training days|أيام التدريب")}</h3>
+            <div className="wrap">
+              {week(new Date()).map((d) => (
+                <button
+                  key={d.getDay()}
+                  aria-pressed={draft.days.includes(d.getDay())}
+                  onClick={() =>
+                    update({
+                      days: draft.days.includes(d.getDay())
+                        ? draft.days.filter((n) => n !== d.getDay())
+                        : [...draft.days, d.getDay()],
+                    })
+                  }
+                >
+                  {d.toLocaleDateString(draft.lang, { weekday: "short" })}
+                </button>
+              ))}
+            </div>
+            <label>
+              {t(
+                "Durée souhaitée (min)|Preferred duration (min)|المدة المفضلة (د)",
+              )}
+              <select
+                value={draft.minutes}
+                onChange={(e) => update({ minutes: +e.target.value })}
+              >
+                {[5, 10, 15, 20, 30].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <h3>{t("Mon matériel|My equipment|معداتي")}</h3>
+            {choices("gear", {
+              ...gear,
+              ...Object.fromEntries(custom.map((s) => [s, s])),
+            })}
+            <div className="row">
+              <input
+                aria-label={t("Matériel|Equipment|معدات")}
+                placeholder={t("Autre matériel|Other equipment|معدات أخرى")}
+                maxLength={40}
+                value={extra}
+                onChange={(e) => add(e.target.value)}
+              />
+              <button
+                className="soft"
+                disabled={!extra.trim() || draft.gear.includes(extra.trim())}
+                onClick={() => {
+                  update({ gear: [...draft.gear, extra.trim()] });
+                  add("");
+                }}
+              >
+                {t("Ajouter|Add|إضافة")}
+              </button>
+            </div>
+            {draft.gear.includes("dumbbell") && (
+              <label>
+                {t(
+                  "Poids disponibles en kg, séparés par des espaces|Available weights in kg, separated by spaces|الأوزان بالكيلوغرام، افصل بينها بمسافات",
+                )}
+                <input
+                  placeholder="1 2 3.5"
+                  value={weights}
+                  onChange={(e) => setWeights(e.target.value)}
+                />
+              </label>
+            )}
+            {!valid && (
+              <p>{t("Vérifiez les poids|Check the weights|تحقق من الأوزان")}</p>
+            )}
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <h3>
+              {t("Limitations à respecter|Movement limitations|قيود الحركة")}
+            </h3>
+            {choices("limits", limits)}
+            {draft.limits.includes("seated") &&
+              !draft.gear.includes("chair") && (
+                <button
+                  className="soft"
+                  onClick={() => update({ gear: [...draft.gear, "chair"] })}
+                >
+                  {t(
+                    "Ajouter une chaise stable pour les exercices assis|Add a stable chair for seated exercises|أضف كرسياً ثابتاً لتمارين الجلوس",
+                  )}
+                </button>
+              )}
+            <h3>
+              {t("Exercices à éviter|Exercises to avoid|تمارين يجب تجنبها")}
+            </h3>
+            {choices(
+              "avoid",
+              Object.fromEntries(catalog.map((e) => [e.id, e.name])),
+            )}
+            <label>
+              {t("Amplitude de détection|Tracking range|مدى التتبع")}
+              <select
+                value={draft.range}
+                onChange={(e) => update({ range: +e.target.value })}
+              >
+                <option value={1}>{t("Normale|Standard|عادي")}</option>
+                <option value={0.7}>{t("Réduite|Reduced|محدود")}</option>
+              </select>
+            </label>
+            <p>{t(privacy)}</p>
+            <p>{t(safety)}</p>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <p>
+              {t(
+                "Ajustez chaque séance dans Entraînement. Modifier vos préférences de planning réinitialise les séances prévues.|Edit each session in Training. Changing planning preferences resets scheduled sessions.|عدّل كل جلسة في التدريب. تغيير تفضيلات الجدول يعيد ضبط الجلسات المخططة.",
+              )}
+            </p>
+            {!eligible(draft).length && (
+              <p>
+                {t(
+                  "Aucun mouvement compatible.|No matching movements.|لا توجد حركات مناسبة.",
+                )}
+              </p>
+            )}
+            {week(new Date()).map((d) => (
+              <div key={d.getDay()}>
+                <strong>
+                  {d.toLocaleDateString(draft.lang, { weekday: "long" })}
+                </strong>
+                <p>
+                  {plan(fresh, d)
+                    .map((v) => t(exercise(v).name))
+                    .join(" · ") || t("Repos|Rest|راحة")}
+                </p>
+              </div>
+            ))}
+          </>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        <div className="row">
+          {step > 0 && (
+            <button className="soft" onClick={() => next(step - 1)}>
+              {t("Retour|Back|رجوع")}
+            </button>
+          )}
+          <button
+            className="primary grow"
+            disabled={
+              !valid ||
+              (draft.age !== null &&
+                (draft.age < 18 ||
+                  draft.age > 120 ||
+                  !Number.isInteger(draft.age))) ||
+              (draft.height !== null &&
+                (draft.height <= 0 || draft.height > 300)) ||
+              (draft.weight !== null &&
+                (draft.weight <= 0 || draft.weight > 600))
+            }
+            onClick={async () => {
+              if (step < 3) next(step + 1);
+              else if (await save(fresh)) close();
+              document.querySelector("dialog")?.scrollTo(0, 0);
+            }}
+          >
+            {t(
+              step === 3 ? "Enregistrer|Save|حفظ" : "Continuer|Continue|متابعة",
+            )}
+          </button>
+        </div>
+        {step === 0 && (
+          <>
+            <hr />
+            <p>
+              {signed
+                ? t(
+                    "Compte Google connecté|Signed in with Google|متصل بحساب جوجل",
+                  )
+                : t(
+                    "Profil invité lié à ce navigateur. Connectez-vous pour synchroniser. Un compte existant ouvre son propre historique.|Guest profile tied to this browser. Sign in to sync. Existing accounts open their own history.|ملف ضيف مرتبط بهذا المتصفح. سجّل الدخول للمزامنة. يفتح الحساب الموجود سجله الخاص.",
+                  )}
+            </p>
+            {signed ? (
+              <button
+                className="soft"
+                onClick={async () => {
+                  await api("logout", {});
+                  location.reload();
+                }}
+              >
+                {t("Se déconnecter|Sign out|تسجيل الخروج")}
+              </button>
+            ) : google ? (
+              <a className="button soft" href="/api/login">
+                {t(
+                  "Continuer avec Google|Continue with Google|الدخول باستخدام جوجل",
+                )}
+              </a>
+            ) : (
+              <small>
+                {t(
+                  "Connexion Google non configurée sur ce serveur.|Google sign-in is not configured on this server.|تسجيل الدخول بجوجل غير مهيأ على الخادم.",
+                )}
+              </small>
+            )}
+            <details>
+              <summary>
+                {t(
+                  "Données et confidentialité|Data and privacy|البيانات والخصوصية",
+                )}
+              </summary>
+              <p>
+                {t(
+                  "Assistant de bien-être, sans fonction médicale. Consultez un professionnel pour vos besoins spécifiques.|Wellness assistant without medical functions. Consult a professional about individual needs.|مساعد للياقة دون وظائف طبية. استشر مختصاً لاحتياجاتك الشخصية.",
+                )}
+              </p>
+              <p>{t(privacy)}</p>
+              <button className="dangerText" onClick={() => remove(true)}>
+                {t("Effacer mon historique|Clear my history|مسح السجل")}
+              </button>
+              <button className="dangerText" onClick={() => remove(false)}>
+                {t("Supprimer mon compte|Delete my account|حذف الحساب")}
+              </button>
+            </details>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
