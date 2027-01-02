@@ -15,6 +15,8 @@ import {
   eligible,
   exercise,
   gear,
+  profileNote,
+  switchVenue,
   goals,
   limits,
   plan,
@@ -72,27 +74,7 @@ export function Settings({ close }: { close: () => void }) {
           ]
         : data.measurements,
     profile: { ...draft, weights: parsed, setup: true },
-    plans:
-      JSON.stringify([
-        p.days,
-        p.goal,
-        p.minutes,
-        p.experience,
-        p.gear,
-        p.limits,
-        p.avoid,
-      ]) ===
-      JSON.stringify([
-        draft.days,
-        draft.goal,
-        draft.minutes,
-        draft.experience,
-        draft.gear,
-        draft.limits,
-        draft.avoid,
-      ])
-        ? data.plans
-        : {},
+    plans: data.plans,
   };
   const steps = [
     "Mon profil|My profile|ملفي",
@@ -219,7 +201,7 @@ export function Settings({ close }: { close: () => void }) {
                       label={label}
                       value={draft[field]!}
                       change={(n) => update({ [field]: n })}
-                      min={field === "age" ? 18 : 1}
+                      min={field === "age" ? 16 : 1}
                       max={field === "age" ? 120 : 300}
                     />
                   )}
@@ -278,6 +260,7 @@ export function Settings({ close }: { close: () => void }) {
                 "Je pratique régulièrement|I exercise regularly|أتمرن بانتظام",
               )}
             </label>
+            <small>{t(profileNote(draft))}</small>
             <details open={p.setup}>
               <summary>
                 {t(
@@ -360,6 +343,31 @@ export function Settings({ close }: { close: () => void }) {
         )}
         {step === 1 && (
           <>
+            <fieldset className="stack">
+              <legend>
+                {t("Où vous entraînez-vous ?|Where do you train?|أين تتمرن؟")}
+              </legend>
+              <div className="wrap testOptions">
+                {(["home", "gym"] as const).map((place) => (
+                  <button
+                    key={place}
+                    aria-pressed={(draft.venue ?? "home") === place}
+                    onClick={() => set(switchVenue(draft, place))}
+                  >
+                    {t(
+                      place === "gym"
+                        ? "En salle|Gym|النادي"
+                        : "À la maison|Home|المنزل",
+                    )}
+                  </button>
+                ))}
+              </div>
+              <small>
+                {t(
+                  "Vérifiez le matériel ci-dessous. Chaque lieu garde sa liste.|Check the equipment below. Each location remembers its list.|راجع المعدات أدناه. يحتفظ كل مكان بقائمته.",
+                )}
+              </small>
+            </fieldset>
             {draft.routine === "assessed" && (
               <label className="choice">
                 <input
@@ -407,7 +415,7 @@ export function Settings({ close }: { close: () => void }) {
                 value={draft.minutes}
                 onChange={(e) => update({ minutes: +e.target.value })}
               >
-                {[5, 10, 15, 20, 30].map((n) => (
+                {[5, 10, 15, 20, 30, 45, 60].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
               </select>
@@ -489,7 +497,7 @@ export function Settings({ close }: { close: () => void }) {
           <>
             <p>
               {t(
-                "Ajustez chaque séance dans Entraînement. Modifier vos préférences de planning réinitialise les séances prévues.|Edit each session in Training. Changing planning preferences resets scheduled sessions.|عدّل كل جلسة في التدريب. تغيير تفضيلات الجدول يعيد ضبط الجلسات المخططة.",
+                "Ajustez chaque séance dans Entraînement. Les séances modifiées sont conservées et filtrées selon votre matériel.|Edit each session in Training. Edited dates are kept and filtered by equipment.|عدّل كل جلسة في التدريب. نحفظ الجلسات المعدلة حسب المعدات المتاحة.",
               )}
             </p>
             {!eligible(draft).length && (
@@ -525,7 +533,7 @@ export function Settings({ close }: { close: () => void }) {
             disabled={
               !valid ||
               (draft.age !== null &&
-                (draft.age < 18 ||
+                (draft.age < 16 ||
                   draft.age > 120 ||
                   !Number.isInteger(draft.age))) ||
               (draft.height !== null &&

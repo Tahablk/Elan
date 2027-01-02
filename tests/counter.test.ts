@@ -242,7 +242,7 @@ function setupPoints(pose: StartPose) {
     [40, 90],
   ];
   let coords = upright;
-  if (pose === "chair" || pose === "leg")
+  if (["chair", "leg", "sithinge", "sitcalf"].includes(pose))
     coords = [...upright.slice(0, 4), [60, 50], [60, 70]];
   if (pose === "wall")
     coords = [[40, 22], [56, 22], [72, 22], ...upright.slice(3)];
@@ -280,6 +280,13 @@ function setupPoints(pose: StartPose) {
       [82, 72],
     ];
   limb(0, coords);
+  if (pose === "calf" || pose === "sitcalf") {
+    points[31] = {
+      ...points[27],
+      x: points[27].x + 0.12,
+      y: points[27].y + 0.03,
+    };
+  }
   const front = exercise(pose).tracking!.view === "front";
   limb(
     1,
@@ -299,6 +306,9 @@ test("every camera exercise has a matching start guide and recognizes a represen
     if (!item.tracking) continue;
     const { pose } = item.tracking;
     const shared: Record<string, string> = {
+      cablecurl: "curl",
+      shouldermachine: "press",
+      legextension: "leg",
       hammer: "curl",
       wide: "squat",
       barrow: "row",
@@ -335,4 +345,93 @@ test("green requires a matching pose and clears during movement and tracking los
   assert.equal(counter.analyze([p], 850, 1).atStart, false);
   assert.equal(counter.analyze([], 950, 1).atStart, false);
   assert.equal(counter.analyze([p, p], 1050, 1).atStart, false);
+});
+
+import { MovementTracker } from "../src/movement";
+test("movement follows the active arm, keeps a subject through a passerby and counts both arms once", () => {
+  const tracker = new MovementTracker(curl, 0.85);
+  let t = 0,
+    count = 0;
+  const person = setupPoints("curl");
+  person[12].x = 0.62;
+  person[14].x = 0.62;
+  person[16].x = 0.62;
+  const background = person.map((p) => ({ ...p, x: p.x + 0.32 }));
+  function hold(left: number, right: number, busy = false) {
+    person[15].y = left;
+    person[16].y = right;
+    let r;
+    for (let i = 0; i < 10; i++) {
+      r = tracker.analyze(busy ? [background, person] : [person], (t += 80), 1);
+      if (r.count) count++;
+    }
+    return r!;
+  }
+  hold(0.5, 0.5);
+  assert.equal(hold(0.5, 0.24, true).side, 1);
+  hold(0.5, 0.5);
+  assert.equal(count, 1);
+  hold(0.24, 0.24);
+  hold(0.5, 0.5);
+  assert.equal(count, 2);
+  hold(0.24, 0.5);
+  assert.equal(tracker.analyze([person, person], (t += 80), 1).cue, "alone");
+  hold(0.5, 0.5);
+  assert.equal(count, 2);
+});
+
+test("a brief wrist occlusion can resume a curl, sustained loss cancels it", () => {
+  for (const hidden of [1, 4]) {
+    const tracker = new MovementTracker(curl, 0.85);
+    const person = setupPoints("curl");
+    person[12].x = person[14].x = person[16].x = 0.62;
+    let t = 0,
+      reps = 0;
+    function frame(y: number, visibility = 1) {
+      person[15].y = y;
+      person[15].visibility = visibility;
+      const r = tracker.analyze([person], (t += 80), 1);
+      if (r.count) reps++;
+      return r;
+    }
+    for (let i = 0; i < 10; i++) frame(0.5);
+    for (let i = 0; i < 10; i++) frame(0.24);
+    for (let i = 0; i < hidden; i++)
+      assert.equal(frame(0.36, 0.2).count, false);
+    for (let i = 0; i < 10; i++) frame(0.5);
+    assert.equal(reps, hidden === 1 ? 1 : 0);
+  }
+});
+test("new camera checks count a return and ignore stillness and foot translation", () => {
+  for (const pose of ["calf", "sitcalf", "sithinge", "sidelean"] as const) {
+    const tracker = new MovementTracker(exercise(pose).tracking!, 0.85);
+    let time = 0,
+      reps = 0;
+    const run = (level: number, translation = false) => {
+      const points = setupPoints(pose);
+      if (pose === "sithinge") {
+        points[11].x += level * 0.12;
+        points[12].x += level * 0.12;
+      } else if (pose === "sidelean") {
+        for (const i of [11, 12, 13, 14]) points[i].x += level * 0.075;
+      } else {
+        points[27].y -= level * 0.05;
+        if (translation) points[31].y -= level * 0.05;
+      }
+      for (let i = 0; i < 12; i++) {
+        const frame = tracker.analyze([points], (time += 70), 1);
+        if (frame.count) reps++;
+      }
+    };
+    run(0);
+    run(0);
+    if (pose === "calf" || pose === "sitcalf") {
+      run(1, true);
+      run(0);
+    }
+    run(1);
+    assert.equal(reps, 0, pose);
+    run(0);
+    assert.equal(reps, 1, pose);
+  }
 });

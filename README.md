@@ -1,6 +1,6 @@
 # Élan
 
-A French-first home training web app for adults 40 and up, with English and right-to-left Arabic interfaces. French, English and Arabic coaching are selected independently. The [engineering plan](docs/plan.md) explains the architecture and technology choices.
+A French-first [home and gym training web app for ages 16 and up](docs/training.md), with English and right-to-left Arabic interfaces. French, English and Arabic coaching are selected independently. The [engineering plan](docs/plan.md) explains the architecture and technology choices.
 
 ## Start locally
 
@@ -11,9 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). The installation copies MediaPipe’s WebAssembly runtime and downloads Google's Pose Landmarker Lite model into public/pose. If interrupted, rerun `npm run model`. Your browser loads both from this app. No provider credentials are required to use a private guest profile, training, progress, camera tracking or exercise recordings.
+Open [localhost:5173](http://localhost:5173). The installation copies MediaPipe’s WebAssembly runtime and downloads Google's Pose Landmarker Full and Lite models into public/pose. If interrupted, rerun `npm run model`. Your browser loads both from this app. No provider credentials are required to use a private guest profile, training, progress, camera tracking or exercise recordings.
 
-Try **Tester la caméra** from the home screen. See the [camera guide, validation results and cost estimate](docs/camera.md).
+Use **Mes niveaux** to pick a muscle group and save an exercise result by camera or manual entry. Use **Tester la caméra** for a preview without a saved result. See the [camera guide, validation results and cost estimate](docs/camera.md).
 
 1. Open the profile icon or **Mon programme**. In step one, the optional gender choice controls the home photo. Profiles without a choice keep the original photo. Age is optional. Review the starter schedule of three 15-minute sessions per week and the chair, wall and dumbbells. Select seated-only exercises in step three if preferred. Confirm limitations before exercising. Select your dumbbells or use the slider to add a custom weight. Custom equipment is inventoried and can be referenced by future catalog entries.
 2. Review **Entraînement**. Edit each day, select exercises, or open a single demonstration in the library. **Commencer** opens the first exercise. The initial warm-up is manual. For the camera, follow the front or side instruction, keep one person visible and hold the initial position. Adjust sensitivity in the movement preferences. Tracking is experimental. Use manual controls when unsure.
@@ -86,15 +86,15 @@ npx playwright install chromium
 node tests/production.mjs
 ```
 
-The production harness starts a temporary in-memory database and loopback servers on ports 5192, 5193 and 5196. It does not use real accounts or provider keys. BROWSER_MODULE optionally points to a compatible serverless Chromium launcher. The Linux test environment used @sparticuz/chromium 131. Tests cover counting phases, confidence loss, exercise filters, feedback, sharing and revocation, playback without speech synthesis, speech event ordering, API authorization, persistence, browser workflows, RTL and camera fallback. Test-only photos from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) are covered by the [project license](docs/exercise-license.txt). No test input is used by the app. The original 3D demonstrations use articulated models. The two home portraits are AI-generated.
+The production harness starts a temporary in-memory database and loopback servers on ports 5192, 5193 and 5196. It does not use real accounts or provider keys. BROWSER_MODULE optionally points to a compatible serverless Chromium launcher. The Linux test environment used @sparticuz/chromium 131. Tests cover counting phases, confidence loss, exercise filters, feedback, sharing and revocation, playback without speech synthesis, speech event ordering, API authorization, persistence, browser workflows, RTL and camera fallback. Test-only photos from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) are covered by the [project license](docs/exercise-license.txt). No test input is used by the app. The original 3D demonstrations use articulated models.
 
 ### Exercise demonstrations
 
-Each of the 53 activities opens with three short captions in the selected interface language. Watch the demo before turning on the camera. Tap the picture in the library or enlarge it during the introduction. Slow motion, pause and replay are independent of the recorded instructions. Reduced-motion mode waits for Play. Where available, the seated and dumbbell choices change the demonstration.
+Each of the 66 activities opens with three short captions in the selected interface language. Watch the demo before turning on the camera. Tap the picture in the library or enlarge it during the introduction. Slow motion, pause and replay are independent of the recorded instructions. Reduced-motion mode waits for Play. Where available, the seated and dumbbell choices change the demonstration.
 
 The app loads one 48-frame WebP sheet for the active demonstration. The library uses small still images. No renderer or video service is needed on the phone. The 72 variants ship under `public/demo`. To regenerate them locally with a C++17 compiler and the existing npm development dependencies, run `node scripts/demo/build.mjs`, or pass one variant such as `curl-seat-load`. Use `--proof` for contact sheets. The renderer uses joint rotations, two-bone inverse kinematics and fixed contact points. The demonstrations illustrate movement and do not assess the viewer's form.
 
-The inference tests show one curl from repeated real photographs and one lateral raise from a controlled browser video stream. The curl test exercises the model and counter directly and bypasses the production orientation filter. A 48-frame headless CPU test measured about 34 ms median and 39 ms p95 inference time in this environment. This is a fixture measurement. Real accuracy, latency and pronunciation remain unverified. Nineteen experimental rep-counted exercises use joint angles and, for selected exercises, relative wrist, hip or ankle displacement. Visibility and rough camera orientation gate the count. The overlay highlights the measured joints on the live skeleton. The amber reference diagram turns green at the detected starting pose and blue during movement. The check is limited to the visible landmarks and requested view. No clinical form, injury, pain or joint-load assessment is inferred.
+The inference tests show one curl from repeated real photographs and one lateral raise from a controlled browser video stream. The curl test exercises the model and counter directly and bypasses the production orientation filter. Real accuracy, latency and pronunciation remain unverified. Experimental rep-counted exercises use joint angles and, for selected exercises, relative wrist, hip or ankle displacement. Visibility and rough camera orientation gate the count. The overlay highlights the measured joints on the live skeleton. The amber reference diagram turns green at the detected starting pose and blue during movement. The check is limited to the visible landmarks and requested view. No clinical form, injury, pain or joint-load assessment is inferred.
 
 ### Before public rollout
 
@@ -110,7 +110,7 @@ Exercise names and instructions from `src/library.ts` and `src/more.ts` were ren
 
 ## Guided library and assistant
 
-The library now has 53 activities covering chest, thighs, biceps, triceps, shoulders, hamstrings, back, glutes and gentle mobility. Training → Exercises includes a muscle filter. Each exercise opens an explanation and schematic demonstration, a replayable spoken explanation, optional load selection where supported, then an explicit camera or manual start. The app includes 53 recordings in each of French, English and Arabic. Paid cloud speech is disabled for this budget.
+The library now has 66 activities covering chest, thighs, biceps, triceps, shoulders, hamstrings, back, glutes and gentle mobility. Training → Exercises includes a muscle filter. Each exercise opens an explanation and schematic demonstration, a replayable spoken explanation, optional load selection where supported, then an explicit camera or manual start. The app includes 66 recordings in each of French, English and Arabic. Paid cloud speech is disabled for this budget.
 
 New camera configurations cover floor push-ups, supported triceps kickbacks, shoulder presses, standing hamstring curls, hip hinges, supported rows and bridges. These count angle-based movement cycles and are experimental. A passing synthetic landmark test does not establish accuracy on people. The user has tested curls on a phone. Validate the new exercises against manual counts before relying on them. Supported hanging is an explicitly selected timed exercise with feet supported. Visibility gates its clock, but the camera cannot verify a hang, grip, equipment security or body loading. Timed sets store seconds separately from repetitions.
 

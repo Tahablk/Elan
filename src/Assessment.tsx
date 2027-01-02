@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ClipboardCheck, Camera, Check, ChevronRight } from "lucide-react";
-import { type CheckResult, week, key } from "./data";
+import { type CheckResult, teen, older, week, key } from "./data";
 import { muscles, type Region } from "./more";
 import {
+  profileNote,
   eligible,
   exercise,
   plan,
@@ -11,12 +12,13 @@ import {
   type Exercise,
 } from "./library";
 import {
+  checkRegion,
   applicableDraft,
   buildProgram,
   canLoad,
   recordCheck,
   testGroups,
-  updateDraft,
+  saveAnswer,
 } from "./assessment";
 import { useApp, Modal } from "./ui";
 import { Demo } from "./Demo";
@@ -62,10 +64,12 @@ export function AssessmentButton({ onApplied }: { onApplied: () => void }) {
     </>
   );
 }
-function Assessment({
+export function Assessment({
+  single,
   close,
   applied,
 }: {
+  single?: Region;
   close: () => void;
   applied: () => void;
 }) {
@@ -73,27 +77,35 @@ function Assessment({
   const allowed = eligible(p);
   const groups = testGroups(allowed);
   const answers = applicableDraft(allowed, data.assessmentDraft ?? {});
-  const [current, go] = useState<Region>();
+  const [current, go] = useState<Region | undefined>(single);
   const [preview, review] = useState(false);
   const [saving, wait] = useState(false);
   const [four, setFour] = useState(
-    p.routine !== "assessed" ||
+    teen(p) ||
+      p.routine !== "assessed" ||
       !p.days.length ||
       ([1, 3, 5, 0].every((d) => p.days.includes(d)) && p.days.length === 4),
   );
   const results = Object.values(answers).filter(Boolean).length;
   const group = groups.find((g) => g.region === current);
   const next = groups.find((g) => !(g.region in answers));
-  const proposed = buildProgram(data, answers, four ? [1, 3, 5, 0] : p.days);
+  const three = teen(p) || (older(p) && !p.experience);
+  const proposed = buildProgram(
+    data,
+    answers,
+    four ? (three ? [1, 3, 5] : [1, 3, 5, 0]) : p.days,
+  );
   const today = new Date();
   const days = week(today);
   const complete = async (answer: CheckResult | null) => {
     if (!group || saving) return;
-    const draft = updateDraft(groups, answers, group.region, answer);
+    const updated = saveAnswer(data, group.region, answer);
+    const draft = updated.assessmentDraft!;
     wait(true);
-    const ok = await save({ ...data, assessmentDraft: draft });
+    const ok = await save(updated);
     wait(false);
     if (ok) {
+      if (single) return applied();
       const remaining = groups.find((g) => !(g.region in draft));
       go(remaining?.region);
       review(!remaining && Object.values(draft).some(Boolean));
@@ -121,12 +133,14 @@ function Assessment({
           <div className="wrap testOptions">
             <button aria-pressed={four} onClick={() => setFour(true)}>
               {t(
-                allowed.some((e) => e.id === "walk")
-                  ? "4 jours + 3 marches|4 days + 3 walks|٤ أيام و٣ للمشي"
-                  : "4 jours|4 days|٤ أيام",
+                three
+                  ? "3 jours|3 days|٣ أيام"
+                  : allowed.some((e) => e.id === "walk")
+                    ? "4 jours + 3 marches|4 days + 3 walks|٤ أيام و٣ للمشي"
+                    : "4 jours|4 days|٤ أيام",
               )}
             </button>
-            {!!p.days.length && (
+            {!!p.days.length && !teen(p) && (
               <button aria-pressed={!four} onClick={() => setFour(false)}>
                 {t("Mes jours|My days|أيامي")}
               </button>
@@ -168,7 +182,7 @@ function Assessment({
           })}
           <small>
             {t(
-              "Les charges indiquées sont celles du test, par main. Choisissez votre poids à chaque séance.|Loads shown are per hand from your check. Choose your load each session.|الأوزان المعروضة من الاختبار لكل يد. اختر الوزن عند كل جلسة.",
+              "Haltères par main, machines en charge totale. Choisissez votre poids à chaque séance.|Dumbbells are per hand. Machines show total load. Choose your load each session.|الأثقال لكل يد والأجهزة بالوزن الكلي. اختر الوزن عند كل جلسة.",
             )}
           </small>
           <button
@@ -189,11 +203,12 @@ function Assessment({
       ) : group ? (
         <Step
           key={group.region}
+          single={single}
           choices={group.choices}
-          prior={answers[group.region]}
+          prior={single ? undefined : answers[group.region]}
           complete={complete}
           busy={saving}
-          back={() => go(undefined)}
+          back={single ? close : () => go(undefined)}
           current={groups.indexOf(group) + 1}
           total={groups.length}
         />
@@ -205,6 +220,7 @@ function Assessment({
               {p.testedExercises?.length} {t("mouvements|movements|حركات")}
             </strong>
           )}
+          <small>{t(profileNote(p))}</small>
           <p>
             {t(
               "Essayez un mouvement par zone, avec ou sans poids. Faites quelques répétitions faciles, sans chercher votre maximum. Arrêtez en cas de douleur ou de vertige.|Try one movement per area, with or without weights. Do a few easy reps, staying below your maximum. Stop for pain or dizziness.|جرّب حركة لكل منطقة مع وزن أو بدونه. قم بتكرارات سهلة دون بلوغ الحد الأقصى. توقف عند الألم أو الدوار.",
@@ -304,6 +320,7 @@ function Assessment({
 }
 
 function Step({
+  single,
   choices,
   prior,
   current,
@@ -312,6 +329,7 @@ function Step({
   back,
   busy,
 }: {
+  single?: Region;
   choices: Exercise[];
   prior?: CheckResult | null;
   current: number;
@@ -321,7 +339,17 @@ function Step({
   busy: boolean;
 }) {
   const { p, t, data } = useApp();
-  const [id, choose] = useState(prior?.exercise ?? choices[0].id);
+  const [id, choose] = useState(() => {
+    if (prior) return prior.exercise;
+    if (single) {
+      const last = data.checks?.filter((c) => checkRegion(c) === single).at(-1);
+      if (last && choices.some((e) => e.id === last.exercise))
+        return last.exercise;
+      return choices.find((e) => e.tracking)?.id ?? choices[0].id;
+    }
+    return choices[0].id;
+  });
+  const [manual, write] = useState(false);
   const ex = exercise(id);
   const weighted = !!canLoad(p, ex);
   const [load, weight] = useState(weighted ? (prior?.load ?? 0) : 0);
@@ -329,6 +357,13 @@ function Step({
   const [effort, rate] = useState<CheckResult["effort"] | undefined>(
     prior?.effort,
   );
+  const maxLoad = ex.totalLoad ? 150 : Math.max(customWeightMax, ...p.weights);
+  const invalid =
+    load < 0 ||
+    load > maxLoad ||
+    reps < 0 ||
+    reps > 15 ||
+    !Number.isInteger(reps);
   const [camera, track] = useState(false);
   const [lens, switchTo] = useState<Lens>("user");
   const [status, cue] = useState<string>(guidance.ready);
@@ -343,12 +378,18 @@ function Step({
   }, [camera]);
   return (
     <>
-      <div className="row">
-        <small>
-          {current} / {total}
-        </small>
-        <progress value={current} max={total} />
-      </div>
+      {single ? (
+        <strong>
+          {t("Choisissez votre exercice|Choose your exercise|اختر تمرينك")}
+        </strong>
+      ) : (
+        <div className="row">
+          <small>
+            {current} / {total}
+          </small>
+          <progress value={current} max={total} />
+        </div>
+      )}
       {choices.length > 1 ? (
         <select
           aria-label={t("Mouvement|Movement|الحركة")}
@@ -365,11 +406,32 @@ function Step({
           {choices.map((e) => (
             <option key={e.id} value={e.id}>
               {t(e.name)}
+              {e.tracking ? t(" · caméra| · camera| · كاميرا") : ""}
             </option>
           ))}
         </select>
       ) : (
         <h3>{t(ex.name)}</h3>
+      )}
+      {!camera && (
+        <>
+          <div className="testModes">
+            <button aria-pressed={!manual} onClick={() => write(false)}>
+              {t("Voir le geste|See movement|عرض الحركة")}
+            </button>
+            <button aria-pressed={manual} onClick={() => write(true)}>
+              {t("Saisie manuelle|Manual entry|إدخال يدوي")}
+            </button>
+          </div>
+          {single && (
+            <small>
+              {t(profileNote(p))}{" "}
+              {t(
+                "Restez à l’aise, sans chercher votre maximum.|Stay comfortable and avoid maximal effort.|تمرّن براحة دون بذل أقصى جهد.",
+              )}
+            </small>
+          )}
+        </>
       )}
       {camera && ex.tracking ? (
         <>
@@ -406,44 +468,25 @@ function Step({
         </>
       ) : (
         <>
-          <Demo id={id} weighted={load > 0} />
-          <p>{t(ex.tip)}</p>
-          <audio
-            className="testAudio"
-            key={id}
-            ref={audio}
-            controls
-            preload="none"
-            src={instructionUrl(p.voice, id)}
-          />
-          {weighted && (
+          {!manual && (
             <>
-              <button
-                className="testLoad"
-                aria-pressed={!load}
-                onClick={() => weight(0)}
-              >
-                {t("Sans poids|Without weights|دون أوزان")}
-              </button>
-              <Bells selected={[load]} choose={weight} options={p.weights} />
-              <Slider
-                label={t(
-                  "Charge par main (kg)|Load per hand (kg)|الوزن لكل يد (كغ)",
-                )}
-                min={0}
-                step={0.1}
-                value={load}
-                change={weight}
-                max={Math.max(customWeightMax, ...p.weights)}
-                unit="kg"
+              <Demo id={id} weighted={load > 0} />
+              <p>{t(ex.tip)}</p>
+              <audio
+                className="testAudio"
+                key={id}
+                ref={audio}
+                controls
+                preload="none"
+                src={instructionUrl(p.voice, id)}
               />
             </>
           )}
-          {ex.tracking && (
+          {!manual && ex.tracking && (
             <>
               <small>{t(guidance[ex.tracking.view])}</small>
               <button
-                className="soft"
+                className="primary"
                 onClick={() => {
                   audio.current?.pause();
                   count(0);
@@ -459,14 +502,99 @@ function Step({
               )}
             </>
           )}
-          <Slider
-            label={t(
-              "Répétitions effectuées|Completed reps|التكرارات المكتملة",
-            )}
-            value={reps}
-            change={count}
-            max={15}
-          />
+          {!manual && !ex.tracking && (
+            <small>
+              {t(
+                "Comptage manuel pour cet exercice. Les exercices avec caméra sont indiqués dans la liste.|Count this exercise manually. Camera exercises are marked in the list.|عد هذا التمرين يدوياً. تظهر تمارين الكاميرا في القائمة.",
+              )}
+            </small>
+          )}
+          {!manual && weighted && (
+            <>
+              {!ex.totalLoad && (
+                <>
+                  <button
+                    className="testLoad"
+                    aria-pressed={!load}
+                    onClick={() => weight(0)}
+                  >
+                    {t("Sans poids|Without weights|دون أوزان")}
+                  </button>
+                  <Bells
+                    selected={[load]}
+                    choose={weight}
+                    options={p.weights}
+                  />
+                </>
+              )}
+              <Slider
+                label={t(
+                  ex.totalLoad
+                    ? "Charge totale (kg)|Total load (kg)|الوزن الكلي (كغ)"
+                    : "Charge par main (kg)|Load per hand (kg)|الوزن لكل يد (كغ)",
+                )}
+                min={0}
+                step={0.1}
+                value={load}
+                change={weight}
+                max={maxLoad}
+                unit="kg"
+              />
+            </>
+          )}
+          {manual && weighted && (
+            <label>
+              {t(
+                ex.totalLoad
+                  ? "Charge totale (kg)|Total load (kg)|الوزن الكلي (كغ)"
+                  : "Charge par main (kg)|Load per hand (kg)|الوزن لكل يد (كغ)",
+              )}
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.1"
+                max={maxLoad}
+                value={load || ""}
+                placeholder="0"
+                onChange={(e) => weight(Number(e.target.value))}
+              />
+            </label>
+          )}
+          {manual ? (
+            <label>
+              {t(
+                "Répétitions effectuées (1–15)|Completed reps (1–15)|التكرارات المكتملة (1–15)",
+              )}
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={15}
+                step={1}
+                value={reps || ""}
+                placeholder="0"
+                onChange={(e) => count(Number(e.target.value))}
+              />
+            </label>
+          ) : (
+            <Slider
+              label={t(
+                "Répétitions effectuées|Completed reps|التكرارات المكتملة",
+              )}
+              value={reps}
+              change={count}
+              max={15}
+            />
+          )}
+          {invalid && (
+            <small role="alert">
+              {t(
+                "Vérifiez les répétitions (1–15) et la charge maximale saisissable|Check reps (1–15) and the maximum load entry|تحقق من التكرارات (1–15) والحد الأعلى للوزن",
+              )}{" "}
+              · {maxLoad} kg
+            </small>
+          )}
           <strong>
             {t("Comment était l’effort ?|How did it feel?|كيف كان الجهد؟")}
           </strong>
@@ -489,23 +617,35 @@ function Step({
           </div>
           <button
             className="primary"
-            disabled={busy || !effort || !reps}
+            disabled={
+              busy || invalid || !effort || !reps || (!!ex.totalLoad && !load)
+            }
             onClick={() =>
               effort &&
               complete(recordCheck(data, id, weighted ? load : 0, reps, effort))
             }
           >
-            {t("Enregistrer et continuer|Save and continue|حفظ ومتابعة")}
+            {t(
+              single
+                ? "Enregistrer le test|Save check|حفظ الاختبار"
+                : "Enregistrer et continuer|Save and continue|حفظ ومتابعة",
+            )}
           </button>
-          <button
-            className="danger"
-            disabled={busy}
-            onClick={() => complete(null)}
-          >
-            {t("Passer cet exercice|Skip exercise|تخطي التمرين")}
-          </button>
+          {!single && (
+            <button
+              className="danger"
+              disabled={busy}
+              onClick={() => complete(null)}
+            >
+              {t("Passer cet exercice|Skip exercise|تخطي التمرين")}
+            </button>
+          )}
           <button disabled={busy} onClick={back}>
-            {t("Retour au bilan|Back to assessment|العودة للتقييم")}
+            {t(
+              single
+                ? "Annuler|Cancel|إلغاء"
+                : "Retour au bilan|Back to assessment|العودة للتقييم",
+            )}
           </button>
         </>
       )}

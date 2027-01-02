@@ -15,8 +15,8 @@ const browser = await launch();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(5000);
-  const viewer = await db.open(1, "viewer"),
-    parent = await db.open(1, "parent");
+  const viewer = await db.open(new Date().getDay(), "viewer"),
+    parent = await db.open(new Date().getDay(), "parent");
   async function open(session) {
     await page
       .context()
@@ -45,7 +45,7 @@ try {
     },
     catalog.map((ex) => ex.id),
   );
-  console.log("All 159 recordings decoded and have audible signal.");
+  console.log("All 198 recordings decoded and have audible signal.");
   await click("Suivre un proche");
   await name().fill("Ali");
   await click("Créer un code");

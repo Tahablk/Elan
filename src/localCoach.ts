@@ -1,6 +1,12 @@
 import { baseRegions } from "./more";
 import { type Data, tr } from "./data";
-import { catalog, eligible, exercise, prescription } from "./library";
+import {
+  trainingSession,
+  catalog,
+  eligible,
+  exercise,
+  prescription,
+} from "./library";
 
 const topics: [RegExp, string[]][] = [
   [/hamstring|ischio|خلف الفخذ/, ["hamstring", "hinge"]],
@@ -125,6 +131,15 @@ export function localCoach(
       "\n" +
       t(e.tip);
     return { reply: description, exercises: ids, action: "explain" };
+  }
+  if (plan && !noWeights && (data.profile.venue || data.profile.age != null)) {
+    const session = trainingSession(data, new Date());
+    if (!session.length) return answer(unavailable);
+    return answer(
+      "Voici une séance adaptée à votre matériel.|Here is a session with your available equipment.|هذه جلسة تناسب معداتك.",
+      session,
+      "plan",
+    );
   }
   if (plan || noWeights) {
     const ids = pick([

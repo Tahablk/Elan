@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   SwitchCamera,
+  Aperture,
+  ChevronDown,
   Pause,
   Maximize2,
   Minimize2,
@@ -15,11 +17,12 @@ import {
   type Lens,
   type CameraStatus,
 } from "./camera";
+import { eligible } from "./library";
 import { curl, type Observation, type Tracking } from "./movement";
 import { PoseGuide, LiveSkeleton, startHints } from "./PoseGuide";
 import { Modal, privacy, safety, useApp } from "./ui";
 export const guideNote =
-  "Pour voir tout le corps de près, placez le téléphone à hauteur des hanches, verticalement pour les exercices debout ou à l’horizontale au sol. Essayez la caméra arrière. Imitez le dessin. Le vert indique que la position de départ est détectée. Il ne garantit pas la qualité du geste.|For a close full-body view, set the phone at hip height, upright for standing exercises or sideways for floor exercises. Try the rear camera. Match the diagram. Green means the starting pose was detected. It cannot confirm your form.|لإظهار الجسم بالكامل، ضع الهاتف بمستوى الورك، عموديًا للوقوف وأفقيًا للتمارين الأرضية. جرّب الكاميرا الخلفية. اتبع الرسم. الأخضر يشير إلى اكتشاف وضع البداية ولا يضمن صحة الحركة.";
+  "Pour voir tout le corps de près, placez le téléphone à hauteur des hanches, verticalement pour les exercices debout ou à l’horizontale au sol. Touchez Changer pour la caméra arrière. Choisissez 0,5× si proposé. Imitez le dessin. Le vert indique que la position de départ est détectée. Il ne garantit pas la qualité du geste.|For a close full-body view, set the phone at hip height, upright for standing exercises or sideways for floor exercises. Switch to the rear camera. Select 0.5× if listed. Match the diagram. Green means the starting pose was detected. It cannot confirm your form.|لإظهار الجسم بالكامل، ضع الهاتف بمستوى الورك، عموديًا للوقوف وأفقيًا للتمارين الأرضية. اختر الكاميرا الخلفية وعدسة 0.5× إن ظهرت. اتبع الرسم. الأخضر يشير إلى اكتشاف وضع البداية ولا يضمن صحة الحركة.";
 export const guidance = {
   position:
     "Reprenez la position du dessin.|Match the starting diagram.|اتخذ وضعية البداية كما في الرسم.",
@@ -77,6 +80,7 @@ type Props = {
   timed?: boolean;
   framingOnly?: boolean;
 };
+const chosenLenses: Partial<Record<Lens, string>> = {};
 export function CameraView(props: Props) {
   const { p, t } = useApp();
   const video = useRef<HTMLVideoElement>(null);
@@ -107,7 +111,10 @@ export function CameraView(props: Props) {
         void document.exitFullscreen().catch(() => {});
     };
   }, [expanded]);
-  const [multiple, devices] = useState(false);
+  const [cameras, devices] = useState<MediaDeviceInfo[]>([]);
+  const [deviceId, selectCamera] = useState(chosenLenses[lens] ?? "");
+  const multiple = cameras.length > 1;
+  const lenses = cameras.filter((c) => c.deviceId);
   const [frame, setFrame] = useState<Observation>();
   const handlers = useRef(props);
   useEffect(() => {
@@ -132,17 +139,17 @@ export function CameraView(props: Props) {
           navigator.mediaDevices
             .enumerateDevices?.()
             .then((list) => {
-              if (active)
-                devices(list.filter((d) => d.kind === "videoinput").length > 1);
+              if (active) devices(list.filter((d) => d.kind === "videoinput"));
             })
             .catch(() => {});
       },
+      deviceId,
     );
     return () => {
       active = false;
       stop();
     };
-  }, [lens, props.range, p.range, props.config]);
+  }, [lens, deviceId, props.range, p.range, props.config]);
   const calibrated = frame?.calibrated;
   const pose = props.config.pose;
   const ready = !!frame?.atStart && !props.framingOnly;
@@ -168,15 +175,20 @@ export function CameraView(props: Props) {
             : "En mouvement|Moving|في حركة",
         )
       : view;
-  const cue = props.framingOnly
-    ? t(guidance.armVisible)
-    : frame?.cue === "position"
-      ? hint
-      : ready && pose === "hang"
-        ? t(
-            "Gardez les pieds au sol.|Keep feet on the floor.|أبق قدميك على الأرض.",
-          )
-        : props.cue;
+  const cue =
+    props.config.measure === "heel" && frame?.cue === "legVisible"
+      ? t(
+          "Montrez le genou, le talon et les orteils de profil.|Show your knee, heel and toes from the side.|أظهر الركبة والكعب والأصابع من الجانب.",
+        )
+      : props.framingOnly
+        ? t(guidance.armVisible)
+        : frame?.cue === "position"
+          ? hint
+          : ready && pose === "hang"
+            ? t(
+                "Gardez les pieds au sol.|Keep feet on the floor.|أبق قدميك على الأرض.",
+              )
+            : props.cue;
   const progress = calibrated && pose !== "hang" && !props.framingOnly && (
     <div className="motionBar" aria-hidden="true">
       <div style={{ width: 100 * frame.progress + "%" }} />
@@ -245,9 +257,13 @@ export function CameraView(props: Props) {
               {multiple && (
                 <button
                   className="switchCamera"
-                  onClick={() =>
-                    onLensChange(lens === "user" ? "environment" : "user")
-                  }
+                  onClick={() => {
+                    selectCamera(
+                      chosenLenses[lens === "user" ? "environment" : "user"] ??
+                        "",
+                    );
+                    onLensChange(lens === "user" ? "environment" : "user");
+                  }}
                   aria-label={t(
                     "Changer de caméra|Switch camera|تبديل الكاميرا",
                   )}
@@ -258,12 +274,48 @@ export function CameraView(props: Props) {
               )}
             </div>
           </div>
+          {lenses.length >= 2 && (
+            <div className="lensControl">
+              <Aperture size={21} aria-hidden="true" />
+              <ChevronDown size={16} aria-hidden="true" />
+              <select
+                className="lensPicker"
+                aria-label={t("Objectif|Camera lens|عدسة الكاميرا")}
+                value={deviceId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  const label =
+                    lenses.find((d) => d.deviceId === id)?.label ?? "";
+                  const facing = /front|avant|selfie|vorder|أمامية/i.test(label)
+                    ? "user"
+                    : /back|rear|arrière|hinten|rück|خلفية|ultra[ -]?wide/i.test(
+                          label,
+                        )
+                      ? "environment"
+                      : lens;
+                  chosenLenses[facing] = id;
+                  selectCamera(id);
+                  if (facing !== lens) onLensChange(facing);
+                }}
+              >
+                <option value="">
+                  {t("Objectif auto|Auto lens|عدسة تلقائية")}
+                </option>
+                {lenses.map((device, i) => (
+                  <option key={device.deviceId} value={device.deviceId}>
+                    {device.label ||
+                      t("Caméra|Camera|الكاميرا") + " " + (i + 1)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="cameraPrompt">
             {!props.framingOnly && (
               <PoseGuide
                 pose={pose}
                 label={hint}
-                seated={p.limits.includes("seated")}
+                seated={props.config.seated || p.limits.includes("seated")}
                 center={!frame || frame.cue === "frame"}
               />
             )}
@@ -317,9 +369,15 @@ export function CameraCheck({ close }: { close: () => void }) {
     [reps, count] = useState(0);
   const [caption, say] = useState<string>(guidance.permission);
 
-  const allowed =
-    !p.limits.some((l) => ["arm", "back", "balance"].includes(l)) &&
-    !p.avoid.includes("curl");
+  const choices = eligible(p).filter(
+    (e) => e.tracking && !e.hard && !e.totalLoad && !e.timed,
+  );
+  const [selected, select] = useState(
+    choices.find((e) => e.id === "curl")?.id ?? choices[0]?.id,
+  );
+  const movement = choices.find((e) => e.id === selected);
+  const config = movement?.tracking ?? curl;
+  const allowed = !!movement;
   const [stopped, stop] = useState(false);
   return (
     <Modal
@@ -334,11 +392,28 @@ export function CameraCheck({ close }: { close: () => void }) {
         <>
           <p>{t(privacy)}</p>
           {allowed && <p className="guideNote">{t(guideNote)}</p>}
-          <strong>{t(allowed ? guidance.arms : guidance.armVisible)}</strong>
+          {movement && (
+            <label>
+              {t("Mouvement|Movement|الحركة")}
+              <select value={selected} onChange={(e) => select(e.target.value)}>
+                {choices.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {t(e.name)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <strong>
+            {t(allowed ? guidance[config.view] : guidance.armVisible)}
+          </strong>
+          {movement && selected !== "curl" && <p>{t(movement.tip)}</p>}
           <p>
             {t(
               allowed
-                ? "Sans haltères, pliez les deux coudes puis redescendez les bras à votre rythme. Ce test n’est pas enregistré.|Without weights, bend both elbows and lower your arms at your own pace. This test is not saved.|دون أوزان، اثن المرفقين ثم أنزل ذراعيك على مهلك. لا يُحفظ الاختبار."
+                ? selected !== "curl"
+                  ? "Ce test de caméra n’est pas enregistré.|This camera check is not saved.|لا يُحفظ اختبار الكاميرا."
+                  : "Sans haltères, pliez les deux coudes puis redescendez les bras à votre rythme. Ce test n’est pas enregistré.|Without weights, bend both elbows and lower your arms at your own pace. This test is not saved.|دون أوزان، اثن المرفقين ثم أنزل ذراعيك على مهلك. لا يُحفظ الاختبار."
                 : "Vérifiez uniquement le cadrage, sans faire d’exercice.|Check framing only, without exercising.|تحقق من الإطار فقط دون تمرين.",
             )}
           </p>
@@ -365,7 +440,7 @@ export function CameraCheck({ close }: { close: () => void }) {
           <CameraView
             lens={lens}
             onLensChange={setLens}
-            config={curl}
+            config={config}
             framingOnly={!allowed}
             counter={allowed ? num(reps) + " " + t("rép.|reps|تكرارات") : ""}
             cue={t(caption)}
@@ -384,14 +459,16 @@ export function CameraCheck({ close }: { close: () => void }) {
                   ? "Cadrage vérifié|Framing checked|تم التحقق من الإطار"
                   : !r.calibrated
                     ? r.cue === "position"
-                      ? startHints.curl
+                      ? startHints[config.pose]
                       : guidance[r.cue as keyof typeof guidance] ||
                         guidance.ready
                     : r.cue === "return"
-                      ? "Redescendez lentement.|Lower slowly.|اخفض ببطء."
+                      ? "Revenez lentement.|Return slowly.|عد ببطء."
                       : r.cue === "partial"
                         ? "Mouvement partiel, non compté.|Partial movement, not counted.|حركة جزئية لم تُحسب."
-                        : "Pliez les coudes puis revenez.|Bend your elbows and return.|اثن المرفقين ثم عد.",
+                        : selected !== "curl"
+                          ? "À votre rythme.|At your pace.|على مهلك."
+                          : "Pliez les coudes puis revenez.|Bend your elbows and return.|اثن المرفقين ثم عد.",
               );
             }}
           />

@@ -55,9 +55,12 @@ try {
     const result = await page.evaluate(
       async ({ index, clip }) => {
         const { estimator } = await import("/src/pose.ts");
-        const { Counter } = await import("/src/movement.ts");
+        const { MovementTracker } = await import("/src/movement.ts");
         const { exercise } = await import("/src/library.ts");
-        const counter = new Counter(exercise(clip.exercise).tracking);
+        const counter = new MovementTracker(
+          exercise(clip.exercise).tracking,
+          0.85,
+        );
         const v = document.createElement("video");
         v.muted = true;
         v.src = URL.createObjectURL(

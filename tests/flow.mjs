@@ -251,6 +251,24 @@ try {
   await click("Enregistrer et continuer");
   await page.getByRole("dialog", { name: "Pectoraux" }).waitFor();
   assert.equal(state.data.assessmentDraft.biceps.reps, 1);
+  await click("Fermer");
+  await page.getByLabel("Muscle", { exact: true }).selectOption("biceps");
+  await click("Refaire le test");
+  await click("Compter avec la caméra");
+  await pose("ready");
+  await page.evaluate(() => (window.pose = 1));
+  await pose("moving");
+  await page.waitForTimeout(600);
+  await page.evaluate(() => (window.pose = 0));
+  await pose("ready");
+  await text("1 / 15");
+  await click("Fin de série");
+  await click("Facile");
+  await click("Enregistrer le test");
+  await page.locator(".benchmark").waitFor();
+  assert.equal(state.data.checks.at(-1).effort, "easy");
+  assert.equal(state.data.checks.at(-1).reps, 1);
+  assert.equal(state.data.workouts.length, 2);
   await page.evaluate(() => clearInterval(window.loop));
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "userAgent", { value: "iPhone Safari" }),

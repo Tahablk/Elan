@@ -1,3 +1,4 @@
+import { MuscleDashboard } from "./MuscleDashboard";
 import { AssessmentButton } from "./Assessment";
 import { Install, installPage } from "./Install";
 import React, { useEffect, useState } from "react";
@@ -276,74 +277,72 @@ function Shell() {
                 )}
               </a>
             )}
-            <section className="hero">
-              <div
-                className="photo"
-                data-gender={p.gender}
-                aria-hidden="true"
-              />
-              <div className="heroText">
-                <span className="badge">
-                  <Dumbbell size={20} />
-                  {t("Séance du jour|Today’s workout|تمرين اليوم")}
-                </span>
-                <h2>
-                  {done
-                    ? t("Séance enregistrée|Workout logged|تم تسجيل التمرين")
-                    : list.length
-                      ? list.includes("walk")
-                        ? t("Marche rapide|Brisk walk|مشي سريع")
-                        : p.routine === "assessed"
-                          ? t(
-                              "Programme personnalisé|Personalized training|برنامج شخصي",
-                            )
-                          : p.routine === "fourThree"
-                            ? t(goals.strength)
-                            : t(goals[p.goal])
-                      : t("Journée de repos|Recovery day|يوم راحة")}
-                </h2>
-                {!!list.length && !done ? (
-                  <div className="meta">
-                    <span>
-                      <Clock3 />
-                      {p.minutes} {t("min|min|د")}
-                    </span>
-                    <span>
-                      <Layers3 />
-                      {list.length} {t("exercices|exercises|تمارين")}
-                    </span>
-                    <span>
-                      <ChartNoAxesColumn />
-                      {p.experience
-                        ? t("Intermédiaire|Intermediate|متوسط")
-                        : t("Débutant|Beginner|مبتدئ")}
-                    </span>
-                  </div>
-                ) : (
-                  <p>
-                    {t(
-                      "Prenez le temps de récupérer.|Take time to recover.|خذ وقتك للراحة.",
-                    )}
-                  </p>
-                )}
-                <button
-                  className="primary start"
-                  onClick={() =>
-                    done ? move(3) : list.length ? start(list) : move(1)
-                  }
-                >
-                  {!done && !!list.length && (
-                    <Play fill="currentColor" size={21} />
-                  )}{" "}
-                  {done
-                    ? t("Voir mes progrès|View progress|عرض التقدم")
-                    : list.length
-                      ? t("Commencer|Start workout|ابدأ التمرين")
-                      : t("Mon planning|My schedule|جدولي")}
-                  <ChevronRight className="arrow" />
-                </button>
-              </div>
-            </section>
+            <div className="homeFocus">
+              <MuscleDashboard />
+              <section className="hero">
+                <div className="heroText">
+                  <span className="badge">
+                    <Dumbbell size={20} />
+                    {t("Séance du jour|Today’s workout|تمرين اليوم")}
+                  </span>
+                  <h2>
+                    {done
+                      ? t("Séance enregistrée|Workout logged|تم تسجيل التمرين")
+                      : list.length
+                        ? list.includes("walk")
+                          ? t("Marche rapide|Brisk walk|مشي سريع")
+                          : p.routine === "assessed"
+                            ? t(
+                                "Programme personnalisé|Personalized training|برنامج شخصي",
+                              )
+                            : p.routine === "fourThree"
+                              ? t(goals.strength)
+                              : t(goals[p.goal])
+                        : t("Journée de repos|Recovery day|يوم راحة")}
+                  </h2>
+                  {!!list.length && !done ? (
+                    <div className="meta">
+                      <span>
+                        <Clock3 />
+                        {p.minutes} {t("min|min|د")}
+                      </span>
+                      <span>
+                        <Layers3 />
+                        {list.length} {t("exercices|exercises|تمارين")}
+                      </span>
+                      <span>
+                        <ChartNoAxesColumn />
+                        {p.experience
+                          ? t("Intermédiaire|Intermediate|متوسط")
+                          : t("Débutant|Beginner|مبتدئ")}
+                      </span>
+                    </div>
+                  ) : (
+                    <p>
+                      {t(
+                        "Prenez le temps de récupérer.|Take time to recover.|خذ وقتك للراحة.",
+                      )}
+                    </p>
+                  )}
+                  <button
+                    className="primary start"
+                    onClick={() =>
+                      done ? move(3) : list.length ? start(list) : move(1)
+                    }
+                  >
+                    {!done && !!list.length && (
+                      <Play fill="currentColor" size={21} />
+                    )}{" "}
+                    {done
+                      ? t("Voir mes progrès|View progress|عرض التقدم")
+                      : list.length
+                        ? t("Commencer|Start workout|ابدأ التمرين")
+                        : t("Mon planning|My schedule|جدولي")}
+                    <ChevronRight className="arrow" />
+                  </button>
+                </div>
+              </section>
+            </div>
             <div className="quickActions">
               <button className="link" onClick={() => chat(true)}>
                 <MessageCircle />

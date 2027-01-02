@@ -14,6 +14,9 @@ execFileSync("g++", [
 ]);
 const sheet = process.argv.includes("--proof");
 const more = [
+  "sidelean",
+  "sithinge",
+  "kneesin",
   "pullup",
   "chinup",
   "assisted",
@@ -48,7 +51,20 @@ const more = [
   "open",
   "sidebend",
 ];
+const gym = [
+  "chestmachine",
+  "rowmachine",
+  "shouldermachine",
+  "legpress",
+  "legextension",
+  "legcurl",
+  "pushdown",
+  "cablecurl",
+  "abductor",
+  "adductor",
+];
 const names = [
+  ...gym,
   ...more,
   "pushup",
   "triceps",
@@ -100,11 +116,13 @@ const cols = 6,
 const frames = [];
 mkdirSync("public/demo", { recursive: true });
 for (const [i, name] of all.entries()) {
+  if (process.argv[2] === "--gym" && !gym.includes(name)) continue;
   if (process.argv[2] === "--new" && !more.includes(name.split("-")[0]))
     continue;
   if (
     !sheet &&
     process.argv[2] !== "--new" &&
+    process.argv[2] !== "--gym" &&
     process.argv[2] &&
     process.argv[2] !== name
   )

@@ -1,13 +1,32 @@
 import { assessedDay, checkStillApplies } from "./assessment.js";
-import { baseRegions, extra, muscles, type Region, type Kind } from "./more.js";
+import {
+  baseRegions,
+  extra,
+  stations,
+  muscles,
+  type Region,
+  type Kind,
+} from "./more.js";
 import { curl, type Tracking } from "./movement.js";
-import { key, week, type Data, type Profile } from "./data.js";
+import {
+  trainingDays,
+  teen,
+  older,
+  key,
+  week,
+  type Data,
+  type Profile,
+} from "./data.js";
 export const gear: Record<string, string> = {
   chair: "Chaise stable|Stable chair|كرسي ثابت",
   dumbbell: "Haltères|Dumbbells|أثقال يدوية",
   band: "Élastique|Resistance band|شريط مقاومة",
   barbell: "Barre de musculation|Barbell|بار الأثقال",
   anchor: "Ancrage pour élastique|Band anchor|مثبت للشريط",
+  ...Object.fromEntries(
+    stations.filter((e) => e.gear[0] === e.id).map((e) => [e.id, e.name]),
+  ),
+  lowcable: "Poulie basse|Low pulley|بكرة سفلية",
   cable: "Poulie haute|High cable pulley|بكرة علوية",
   bar: "Barre de traction|Pull-up bar|عارضة عقلة",
   wall: "Mur|Wall|حائط",
@@ -326,20 +345,19 @@ for (const e of catalog) {
       : ["quads", "hams", "glutes"].includes(e.regions[0])
         ? "lower"
         : "upper";
-  if (["hammer", "wide", "barrdl", "barrow"].includes(e.id)) {
-    const original = catalog.find(
-      (x) =>
-        x.id ===
-        (
-          {
-            hammer: "curl",
-            wide: "squat",
-            barrdl: "hinge",
-            barrow: "row",
-          } as Record<string, string>
-        )[e.id],
-    );
-    e.tracking = original?.tracking;
+  const shared: Record<string, string> = {
+    hammer: "curl",
+    wide: "squat",
+    barrdl: "hinge",
+    barrow: "row",
+    cablecurl: "curl",
+    legextension: "leg",
+    shouldermachine: "press",
+  };
+  const match = shared[e.id];
+  if (match) {
+    const original = catalog.find((x) => x.id === match)?.tracking;
+    if (original) e.tracking = { ...original, seated: e.seated };
   }
 }
 export const exercise = (id: string) => catalog.find((e) => e.id === id)!;
@@ -347,13 +365,15 @@ export const eligible = (p: Profile) =>
   catalog.filter(
     (e) =>
       (!p.limits.includes("seated") ||
+        (e.seated && e.totalLoad) ||
         (p.gear.includes("chair") &&
           (e.seated ||
             ["ankle", "leg", "roll", "curl", "press"].includes(e.id)))) &&
       !p.avoid.includes(e.id) &&
       e.gear.every((g) => p.gear.includes(g)) &&
       !e.avoid.some((a) => p.limits.includes(a)) &&
-      (!e.hard || p.experience),
+      (!e.hard || (p.experience && !teen(p))) &&
+      !(teen(p) && (e.gear.includes("barbell") || e.id === "hang")),
   );
 export function reduced(d: Data) {
   const w = d.workouts.at(-1);
@@ -365,13 +385,124 @@ export function reduced(d: Data) {
       !w.sets.length)
   );
 }
+export function trainingSession(d: Data, date: Date) {
+  const p = d.profile,
+    pool = eligible(p);
+  const available = (id: string) => pool.some((e) => e.id === id);
+  const gym = p.venue === "gym",
+    senior = older(p),
+    gentle = senior && !p.experience;
+  const index = week(date)
+    .filter((day) => trainingDays(p).includes(day.getDay()))
+    .findIndex((day) => day.getDay() === date.getDay());
+  const day = Math.max(0, index);
+  const choose = (ids: string[]) => ids.find(available);
+  const move = (machine: string[], home: string[]) =>
+    choose(gym ? [...machine, ...home] : home);
+  const knee = move(
+    day % 2 ? ["legextension", "legpress"] : ["legpress", "legextension"],
+    gentle ? ["chair", "leg", "squat"] : ["squat", "chair", "leg"],
+  );
+  const hip = move(
+    ["legcurl", "abductor"],
+    ["hinge", "bridge", "glute", "hamstring", "sitcalf"],
+  );
+  const press = move(
+    ["chestmachine"],
+    p.experience
+      ? ["pushup", "floorpress", "wall"]
+      : ["wall", "floorpress", "press"],
+  );
+  const pull = move(
+    day % 2 ? ["pulldown", "rowmachine"] : ["rowmachine", "pulldown"],
+    ["row", "seatedrow", "pullapart", "scapula", "curl"],
+  );
+  const shoulder = move(["shouldermachine"], ["press", "raise", "frontlift"]);
+  const core = choose(["deadbug", "sitmarch", "twist"]);
+  const balance = senior
+    ? choose(["balance", "sitmarch", "sitcalf"])
+    : undefined;
+  const upper = [
+    press,
+    pull,
+    shoulder,
+    move(["cablecurl"], ["curl"]),
+    move(["pushdown"], ["triceps"]),
+  ];
+  const lower = [
+    knee,
+    hip,
+    core,
+    move(day === 1 ? ["abductor"] : ["adductor"], ["calf", "sitcalf"]),
+    choose(["sideleg", "wide"]),
+  ];
+  const main =
+    p.goal === "mobility"
+      ? [
+          "reach",
+          "twist",
+          "open",
+          "hamstretch",
+          "ankle",
+          "sidebend",
+          "calfstretch",
+        ]
+      : p.days.length >= 4 && !teen(p)
+        ? day % 2
+          ? lower
+          : upper
+        : day % 2
+          ? [hip, pull, shoulder, knee, core, press]
+          : [knee, press, pull, hip, core, shoulder];
+  const groups = [
+    choose(["warm", "roll", "ankle"]),
+    balance,
+    ...main,
+    ...pool
+      .filter(
+        (e) =>
+          !e.manualOnly &&
+          !e.hard &&
+          !e.timed &&
+          (p.days.length < 4 ||
+            teen(p) ||
+            p.goal === "mobility" ||
+            (day % 2
+              ? e.kind === "lower" || e.kind === "core"
+              : e.kind === "upper")) &&
+          (gym || !e.totalLoad) &&
+          (p.goal !== "mobility" || e.kind === "mobility"),
+      )
+      .map((e) => e.id),
+  ];
+  const unique = [
+    ...new Set(groups.filter((id): id is string => !!id && available(id))),
+  ];
+  const limit = Math.min(
+    9,
+    Math.max(2, Math.floor(p.minutes / 3) - (reduced(d) ? 1 : 0)),
+  );
+  return unique.slice(0, limit);
+}
 export function plan(d: Data, date: Date) {
   const p = d.profile,
     available = eligible(p),
     saved = d.plans[key(date)];
   if (saved) return saved.filter((id) => available.some((e) => e.id === id));
   if (p.routine === "assessed") return assessedDay(d, date, available);
-  if (p.routine === "fourThree") {
+  if (p.routine !== "fourThree" || p.venue === "gym" || teen(p)) {
+    if (!trainingDays(p).includes(date.getDay()))
+      return (p.routine === "fourThree" ||
+        older(p) ||
+        teen(p) ||
+        p.goal === "fitness" ||
+        p.goal === "balance") &&
+        available.some((e) => e.id === "walk")
+        ? ["walk"]
+        : [];
+    return trainingSession(d, date);
+  }
+  {
     const day = date.getDay();
     const filtered = (ids: string[]) =>
       ids.filter((id) => available.some((e) => e.id === id));
@@ -417,34 +548,22 @@ export function plan(d: Data, date: Date) {
     );
     return selected;
   }
-  if (!p.days.includes(date.getDay())) return [];
-  const gentle = ["warm", "roll", "ankle"];
-  const warm = available.find((e) => gentle.includes(e.id));
-  const pool = available.filter((e) => e !== warm && !e.manualOnly);
-  const priority = (e: Exercise) =>
-    Number(
-      p.goal === "mobility"
-        ? gentle.includes(e.id) || ["leg", "knee"].includes(e.id)
-        : e.tracking != null,
-    );
-  pool.sort((a, b) => priority(b) - priority(a));
-  const n = Math.min(
-    pool.length,
-    Math.max(1, Math.floor(p.minutes / 3) - (reduced(d) ? 1 : 0)),
-  );
-  const offset = p.days.indexOf(date.getDay()) % Math.max(1, pool.length);
-  const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
-  const selected: Exercise[] = [];
-  const groups = new Set<string>();
-  for (const e of rotated)
-    if (!groups.has(e.muscle)) {
-      selected.push(e);
-      groups.add(e.muscle);
-    }
-  for (const e of rotated) if (!selected.includes(e)) selected.push(e);
-  return [...(warm ? [warm] : []), ...selected.slice(0, n)].map((e) => e.id);
 }
 export function prescription(d: Data, id: string) {
+  const rx = target(d, id),
+    p = d.profile;
+  if (exercise(id)?.timed || id === "walk") return rx;
+  if (teen(p) || (older(p) && !p.experience)) {
+    return {
+      ...rx,
+      sets: Math.min(rx.sets, teen(p) && p.experience ? 2 : 1),
+      reps: Math.min(rx.reps, teen(p) ? 10 : 8),
+      rest: Math.max(rx.rest, 60),
+    };
+  }
+  return rx;
+}
+function target(d: Data, id: string) {
   if (id === "walk")
     return {
       sets: 1,
@@ -548,6 +667,7 @@ export function workingLoad(d: Data, id: string) {
     reduced(d) ||
     (tested ? check.effort === "hard" : latest?.ratings?.[id] === "hard");
   const ready =
+    !teen(d.profile) &&
     !tested &&
     !difficult &&
     history.length === 2 &&
@@ -574,4 +694,32 @@ export function workingLoad(d: Data, id: string) {
         ? inventory.find((w) => w > last && w <= last * 1.1)
         : undefined;
   return { last, next, difficult, ready, tested: !!tested };
+}
+
+export function switchVenue(p: Profile, venue: "home" | "gym"): Profile {
+  if ((p.venue ?? "home") === venue) return p;
+  const gym = [
+    "chair",
+    "wall",
+    "dumbbell",
+    "cable",
+    "lowcable",
+    "bar",
+    "barbell",
+    ...stations.filter((e) => e.id === e.gear[0]).map((e) => e.id),
+  ];
+  return {
+    ...p,
+    venue,
+    otherGear: p.gear,
+    gear:
+      p.otherGear ?? (venue === "gym" ? gym : ["chair", "wall", "dumbbell"]),
+  };
+}
+export function profileNote(p: Profile) {
+  if (teen(p))
+    return "16–17 ans · Apprenez le geste à vide avec un encadrant qualifié. Pas de charge maximale. Gardez un jour de récupération entre les séances de force.|Ages 16–17 · Learn the movement without load with a qualified coach. Avoid maximal lifts. Leave a recovery day between strength sessions.|عمر 16–17 · تعلم الحركة دون أوزان بإشراف مدرب مؤهل. تجنب الأوزان القصوى وخذ يوم راحة بين جلسات القوة.";
+  if (older(p))
+    return "65 ans et plus · Combinez marche, renforcement et équilibre selon vos capacités. Utilisez un appui stable si nécessaire.|65+ · Combine walking, strength and balance at your own pace. Use stable support when needed.|من 65 سنة · اجمع بين المشي والقوة والتوازن حسب قدرتك. استخدم دعامة ثابتة عند الحاجة.";
+  return "Alternez les groupes musculaires et gardez du temps pour récupérer.|Alternate muscle groups and allow time for recovery.|نوّع المجموعات العضلية وخصص وقتاً للتعافي.";
 }

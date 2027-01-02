@@ -13,7 +13,7 @@ import {
   buildProgram,
   recordCheck,
   testGroups,
-  updateDraft,
+  saveAnswer,
 } from "../src/assessment.js";
 import { muscles } from "../src/more.js";
 
@@ -110,13 +110,28 @@ test("effort, reps and load adapt, with workouts and retests ordered within one 
   assert.equal(workingLoad(d, "curl")?.next, 2);
 });
 
-test("one seated movement can cover two areas without duplicate checks", () => {
-  const data = initial(1);
-  data.profile.limits = ["seated"];
-  const groups = testGroups(eligible(data.profile));
-  const answer = recordCheck(data, "sitmarch", 0, 6, "ok");
-  const draft = updateDraft(groups, {}, "hips", answer);
-  assert.deepEqual(draft.abs, answer);
-  assert.equal(buildProgram(data, draft, days).checks?.length, 1);
-  assert.equal(updateDraft(groups, { abs: null }, "hips", answer).abs, null);
+test("a stand-alone check covers only the chosen region and also feeds the plan", () => {
+  const d = initial(1);
+  const a = recordCheck(d, "sitmarch", 0, 6, "ok");
+  const one = saveAnswer(d, "hips", a);
+  assert.equal(one.checks?.length, 1);
+  assert.equal(one.assessmentDraft?.abs, undefined);
+  assert.equal(one.workouts.length, 0);
+  const both = saveAnswer(one, "abs", a);
+  assert.equal(both.checks?.length, 2);
+  const plan = buildProgram(both, both.assessmentDraft!, days);
+  assert.deepEqual(plan.profile.testedExercises, ["sitmarch"]);
+  assert.equal(plan.checks?.length, 2);
+  const retest = saveAnswer(plan, "abs", { ...a, reps: 9 });
+  assert.equal(retest.checks?.length, 2);
+  assert.equal(retest.checks?.at(-1)?.reps, 9);
+});
+test("each standard home region offers a choice and a camera test", () => {
+  for (const g of testGroups(eligible(initial(1).profile))) {
+    assert.ok(g.choices.length >= 2, g.region);
+    assert.ok(
+      g.choices.some((e) => e.tracking),
+      g.region,
+    );
+  }
 });

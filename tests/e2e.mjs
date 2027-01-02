@@ -63,14 +63,9 @@ try {
   await click("Enregistrer");
   await page.locator("dialog").waitFor({ state: "hidden" });
   await page.reload({ waitUntil: "networkidle" });
-  await page.locator('.photo[data-gender="woman"]').waitFor();
-  assert.match(
-    await page
-      .locator(".photo")
-      .evaluate((el) => getComputedStyle(el).backgroundImage),
-    /coach-woman.webp/,
-  );
-  await screenshot("woman");
+  await page.locator(".muscleDashboard").waitFor();
+  assert.equal(await page.locator(".photo").count(), 0);
+  await screenshot("dashboard");
   await click("Entraînement");
   await screenshot("training");
   await click("Exercices");
@@ -211,7 +206,7 @@ try {
   await page.evaluate(() => (window.testPose = 1));
   await page
     .locator('.expanded[data-state="moving"] .cameraCue')
-    .getByText("Redescendez lentement.")
+    .getByText("Revenez lentement.")
     .waitFor();
   await screenshot("curl-moving");
   await page.evaluate(() => (window.testPose = 0));

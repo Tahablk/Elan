@@ -9,7 +9,9 @@ const profile = z.object({
   routine: z.enum(["custom", "fourThree", "assessed"]).optional(),
   testedExercises: z.array(id).max(32).optional(),
   gender: z.enum(["woman", "man"]).nullable().default(null),
-  age: z.number().int().min(18).max(120).nullable(),
+  venue: z.enum(["home", "gym"]).optional(),
+  otherGear: list.optional(),
+  age: z.number().int().min(16).max(120).nullable(),
   height: z.number().positive().max(300).nullable(),
   weight: weight.nullable(),
   setup: z.boolean(),
@@ -46,6 +48,7 @@ const workout = z.object({
   observations: list,
 });
 const check = z.object({
+  region: id.optional(),
   date,
   exercise: id,
   load: weight.or(z.literal(0)),
@@ -133,3 +136,20 @@ export type FamilyState = {
     workouts: z.infer<typeof sharedWorkout>[];
   })[];
 };
+
+export const teen = (p: Profile) => p.age != null && p.age < 18;
+export const older = (p: Profile) => (p.age ?? 0) >= 65;
+
+// Keep automatic teen strength sessions separated, including Sunday to Monday.
+export function trainingDays(p: Profile) {
+  if (!teen(p) || p.goal === "mobility") return p.days;
+  const days: number[] = [];
+  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+    if (
+      p.days.includes(day) &&
+      !days.some((prev) => [1, 6].includes(Math.abs(prev - day)))
+    )
+      days.push(day);
+  }
+  return days;
+}

@@ -14,8 +14,9 @@ import {
   ArrowRightLeft,
 } from "lucide-react";
 import { api, confirmDelete, Modal, useApp } from "./ui";
-import { key, week, type Workout } from "./data";
+import { teen, key, week, type Workout } from "./data";
 import {
+  switchVenue,
   catalog,
   eligible,
   exercise,
@@ -88,15 +89,15 @@ function ShareSession({ workout, index }: { workout: Workout; index: number }) {
   );
 }
 const gymAlternatives: Record<string, string[]> = {
-  "leg press|presse à cuisses|ضغط الأرجل": ["squat", "chair", "wide"],
-  "leg extension|extension des jambes": ["leg"],
-  "leg curl|ischios": ["hamstring", "hinge"],
+  "leg press|presse à cuisses|ضغط الأرجل": ["legpress","squat", "chair", "wide"],
+  "leg extension|extension des jambes": ["legextension","leg"],
+  "leg curl|ischios": ["legcurl","hamstring", "hinge"],
   "chest press|bench press|développé couché|pec deck": [
-    "floorpress",
+    "chestmachine","floorpress",
     "wall",
     "pushup",
   ],
-  "cable row|tirage horizontal|rowing machine": ["seatedrow", "row", "barrow"],
+  "cable row|tirage horizontal|rowing machine": ["rowmachine","seatedrow", "row", "barrow"],
   "lat pulldown|tirage vertical|pull up|traction|عقلة": [
     "pulldown",
     "latband",
@@ -105,10 +106,10 @@ const gymAlternatives: Record<string, string[]> = {
     "chinup",
     "row",
   ],
-  "shoulder press|développé militaire": ["press"],
-  "triceps pushdown|poulie triceps": ["triceps", "closepress"],
+  "shoulder press|développé militaire": ["shouldermachine","press"],
+  "triceps pushdown|poulie triceps": ["pushdown","triceps", "closepress"],
   "hip thrust|glute machine": ["bridge", "glute"],
-  "abductor machine|abducteurs": ["sideleg"],
+  "abductor machine|abducteurs": ["abductor","sideleg"],
   "ab machine|crunch|abdos": ["plank", "deadbug", "sitmarch"],
   "tapis de course|treadmill": ["walk", "warm"],
 };
@@ -260,6 +261,31 @@ export function Training({
           </span>
         </button>
       </div>
+      <div className="wrap testOptions">
+        {(["home", "gym"] as const).map((place) => (
+          <button
+            key={place}
+            aria-pressed={(p.venue ?? "home") === place}
+            onClick={() => {
+              if (place !== (p.venue ?? "home"))
+                void save({ ...data, profile: switchVenue(p, place) });
+            }}
+          >
+            {t(
+              place === "gym"
+                ? "En salle|Gym|النادي"
+                : "À la maison|Home|المنزل",
+            )}
+          </button>
+        ))}
+      </div>
+      {p.venue === "gym" && (
+        <small>
+          {t(
+            "Vérifiez les machines disponibles dans Profil et matériel.|Check available machines in Profile and equipment.|راجع الأجهزة المتاحة في الملف والمعدات.",
+          )}
+        </small>
+      )}
       <div className="row wrap scheduleTabs">
         <button aria-pressed={!library} onClick={() => show(false)}>
           {t("Semaine|Week|الأسبوع")}
@@ -378,7 +404,7 @@ export function Training({
         </div>
       ) : (
         <>
-          {p.routine === "assessed" ? (
+          {p.routine === "assessed" || teen(p) || p.venue === "gym" ? (
             <AssessmentButton onApplied={() => select(new Date())} />
           ) : (
             <WeekPlan date={date} />

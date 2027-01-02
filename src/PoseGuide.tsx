@@ -15,6 +15,11 @@ export const startHints: Record<StartPose, string> = {
   hinge: standing,
   chair: sitting,
   leg: sitting,
+  sithinge: sitting,
+  sitcalf: sitting,
+  calf: standing,
+  sidelean:
+    "Assis de face, buste droit et bras relâchés.|Sit facing the camera, upright with arms relaxed.|اجلس أمام الكاميرا باستقامة وأرخ ذراعيك.",
   hamstring:
     "Debout de profil, tenez votre appui.|Stand sideways and hold your support.|قف جانبياً وأمسك بالدعامة.",
   press:
@@ -166,6 +171,47 @@ function figure(id: StartPose, sit: boolean): Figure {
           [124, 51],
         ],
       };
+    case "sidelean":
+      return {
+        ...front,
+        legs: "M63 107L51 126V194H40M81 107L93 126V194H104",
+        props: "M36 193V68H108V193M36 122H108",
+        marks: [
+          [54, 46],
+          [90, 46],
+          [63, 107],
+          [81, 107],
+        ],
+      };
+    case "calf":
+      return {
+        ...upright,
+        marks: [
+          [68, 151],
+          [66, 194],
+          [83, 194],
+        ],
+        props: "M116 194V88H141V194",
+        arms: "M68 46L89 69L119 85",
+      };
+    case "sitcalf":
+      return {
+        ...seated,
+        marks: [
+          [91, 116],
+          [91, 194],
+          [109, 194],
+        ],
+      };
+    case "sithinge":
+      return {
+        ...seated,
+        marks: [
+          [45, 51],
+          [45, 116],
+          [91, 116],
+        ],
+      };
     case "chair":
     case "leg":
       return seated;
@@ -227,6 +273,7 @@ export function PoseGuide({
   const ref = figure(pose, seated);
   const floor = pose === "pushup" || pose === "bridge";
   const face =
+    pose === "sidelean" ||
     pose === "press" ||
     pose === "hang" ||
     pose === "raise" ||
@@ -302,6 +349,8 @@ const segments = [
   [25, 27],
   [24, 26],
   [26, 28],
+  [27, 31],
+  [28, 32],
 ];
 const visible = (p: Point) =>
   p?.visibility !== undefined &&

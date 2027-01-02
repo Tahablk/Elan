@@ -15,8 +15,8 @@ import {
   VolumeX,
 } from "lucide-react";
 import { Modal, privacy, safety, useApp } from "./ui";
-import { key, tr, schema, type Workout } from "./data";
-import { exercise, gear, prescription } from "./library";
+import { key, tr, teen, schema, type Workout } from "./data";
+import { exercise, gear, profileNote, prescription } from "./library";
 import { Demo } from "./Demo";
 import { startHints } from "./PoseGuide";
 import { CameraView, guidance, guideNote } from "./CameraView";
@@ -438,6 +438,14 @@ export function WorkoutScreen({
       {intro && (
         <>
           <Demo id={ex.id} weighted={weighted} />
+          {teen(p) && <strong>{t(profileNote(p))}</strong>}
+          {withLoad && !ex.gear.includes("barbell") && (
+            <small>
+              {t(
+                "Réglez la machine avec un encadrant. Notez le poids affiché sur cette machine.|Ask a coach to check the setup. Log the weight shown on this machine.|اطلب من مدرب ضبط الجهاز وسجّل الوزن الظاهر عليه.",
+              )}
+            </small>
+          )}
           {ex.optionalWeights &&
             !p.limits.includes("arm") &&
             p.gear.includes("dumbbell") && (

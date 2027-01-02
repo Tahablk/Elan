@@ -100,7 +100,8 @@ try {
       else ctx.fillRect(0, 0, 360, 640);
     }, 50);
     navigator.mediaDevices.enumerateDevices = async () => [
-      { kind: "videoinput" },
+      { kind: "videoinput", label: "Front Camera", deviceId: "selfie" },
+      { kind: "videoinput", label: "Back Main Camera", deviceId: "main" },
       { kind: "videoinput", label: "Back Ultra Wide Camera", deviceId: "wide" },
     ];
     navigator.mediaDevices.getUserMedia = async ({ video }) => {
@@ -108,7 +109,13 @@ try {
       const stream = c.captureStream(20);
       const track = stream.getVideoTracks()[0];
       track.getCapabilities = () => ({ zoom: { min: 0.5, max: 5 } });
+      const settings = track.getSettings.bind(track);
+      let zoom = 2;
+      track.getSettings = () => ({ ...settings(), zoom });
       track.applyConstraints = async (c) => {
+        // Simulate a device that ignores "ideal" and needs an exact retry.
+        if (c.zoom?.exact) zoom = c.zoom.exact;
+        window.effectiveZoom = zoom;
         window.constraints = c;
       };
       return stream;
@@ -165,6 +172,16 @@ try {
       accessible,
       "Readable, reachable camera controls at " + width + " × " + height,
     );
+    assert.ok(
+      await page.locator(".lensPicker").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) ===
+          el
+        );
+      }),
+      "Lens selector is reachable",
+    );
   };
   await checkFrame(390, 844);
   await checkFrame(320, 568);
@@ -177,7 +194,7 @@ try {
   assert.deepEqual(
     await page.evaluate(() => [
       window.requested.deviceId.exact,
-      window.constraints.zoom.ideal,
+      window.effectiveZoom,
       window.constraints.resizeMode.ideal,
     ]),
     ["wide", 0.5, "none"],
@@ -189,6 +206,11 @@ try {
       .evaluate((el) => getComputedStyle(el).transform),
     "none",
   );
+  await page.locator(".lensPicker").selectOption("main");
+  await page.waitForFunction(
+    () => window.requested?.deviceId?.exact === "main",
+  );
+  await state("ready").locator(".liveSkeleton").waitFor({ timeout: 20000 });
   await page.evaluate(() => (window.showFrame = false));
   await state("setup").waitFor();
   await button("Arrêter").tap();

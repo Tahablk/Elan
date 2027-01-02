@@ -4,7 +4,7 @@ import { tr, type Lang } from "./data";
 import { Languages } from "./ui";
 
 type Prompt = Event & {
-  prompt: () => Promise<void>;
+  prompt: () => Promise<void | { outcome: string }>;
   userChoice?: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 export const installPage = location.pathname.replace(/\/$/, "") === "/install";
@@ -24,10 +24,16 @@ export function Install() {
   const apple =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const iosChrome = apple && /CriOS/i.test(navigator.userAgent);
+  const desktop =
+    !apple &&
+    !/Android|Mobile/i.test(navigator.userAgent) &&
+    !matchMedia("(pointer:coarse) and (max-width: 700px)").matches;
+  const edge = /Edg\//.test(navigator.userAgent);
   const [ready, setReady] = useState(!!promptEvent);
   const [help, show] = useState(apple || !promptEvent);
   const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState(false);
+
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -46,6 +52,7 @@ export function Install() {
     }
     const complete = () => done(true);
     window.addEventListener("elan-install-ready", available);
+    if (promptEvent) available();
     window.addEventListener("appinstalled", complete);
     return () => {
       window.removeEventListener("elan-install-ready", available);
@@ -58,15 +65,15 @@ export function Install() {
       promptEvent = undefined;
       setReady(false);
       try {
-        await request.prompt();
-        if ((await request.userChoice)?.outcome === "accepted") {
+        const result = await request.prompt();
+        if ((result || (await request.userChoice))?.outcome === "accepted") {
           done(true);
           return;
         }
       } catch {}
     }
     show(true);
-    setManual(true);
+
     requestAnimationFrame(() =>
       document.getElementById("install-help")?.scrollIntoView({
         behavior: "smooth",
@@ -106,80 +113,110 @@ export function Install() {
         ) : (
           <>
             <h2>
-              {t("Élan sur votre téléphone|Élan on your phone|إيلان على هاتفك")}
+              {desktop
+                ? t(
+                    "Élan sur votre ordinateur|Élan on your computer|إيلان على الكمبيوتر",
+                  )
+                : t(
+                    "Élan sur votre téléphone|Élan on your phone|إيلان على هاتفك",
+                  )}
             </h2>
             <p>
               {t(
                 "Ajoutez l’icône Élan pour ouvrir vos séances en un geste.|Add the Élan icon to open your workouts with one tap.|أضف أيقونة إيلان لفتح تمارينك بلمسة واحدة.",
               )}
             </p>
-            {!apple && (
+            {!apple && ready && (
               <button className="primary wide" onClick={install}>
                 <Download />
-                {t(
-                  ready
-                    ? "Installer Élan|Install Élan|ثبّت إيلان"
-                    : "Voir comment installer|See how to install|طريقة التثبيت",
-                )}
+                {t("Installer Élan|Install Élan|ثبّت إيلان")}
               </button>
             )}
             {help && (
               <div className="installHelp" id="install-help">
-                {manual && (
-                  <p role="status">
-                    {t(
-                      "Utilisez le menu de votre navigateur indiqué ci-dessous pour ajouter Élan à l’écran d’accueil.|Use the browser menu below to add Élan to your home screen.|استخدم قائمة المتصفح أدناه لإضافة إيلان إلى الشاشة الرئيسية.",
-                    )}
-                  </p>
-                )}
                 <strong>
-                  {apple ? "Safari · iPhone / iPad" : "Chrome · Android"}
+                  {desktop
+                    ? edge
+                      ? "Microsoft Edge · PC"
+                      : "Chrome · PC"
+                    : apple
+                      ? iosChrome
+                        ? "Chrome · iPhone / iPad"
+                        : "Safari · iPhone / iPad"
+                      : "Chrome · Android"}
                 </strong>
-                <p>
-                  {t(
-                    apple
-                      ? "Ouvrez ce lien dans Safari. L’installation se fait depuis le menu Partager.|Open this link in Safari. Install it from the Share menu.|افتح هذا الرابط في سفاري وثبّته من قائمة المشاركة."
-                      : "Ouvrez ce lien dans Chrome. L’installation se fait depuis le menu ⋮.|Open this link in Chrome. Install it from the ⋮ menu.|افتح هذا الرابط في كروم وثبّته من قائمة ⋮.",
-                  )}
-                </p>
                 <ol>
-                  <li>
-                    {apple ? (
-                      <>
+                  {desktop ? (
+                    <>
+                      <li>
+                        {t(
+                          "Ouvrez le menu en haut à droite.|Open the menu at the top right.|افتح القائمة أعلى المتصفح.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          edge
+                            ? "Autres outils → Applications → Installer ce site en tant qu’application.|More tools → Apps → Install this site as an app.|المزيد من الأدوات ← التطبيقات ← تثبيت هذا الموقع كتطبيق."
+                            : "Caster, enregistrer et partager → Installer la page en tant qu’application.|Cast, save and share → Install page as app.|البث والحفظ والمشاركة ← تثبيت الصفحة كتطبيق.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          "Si Élan est déjà installé, ouvrez-le depuis vos applications.|If Élan is already installed, open it from your apps.|إذا كان إيلان مثبتاً افتحه من التطبيقات.",
+                        )}
+                      </li>
+                    </>
+                  ) : apple ? (
+                    <>
+                      <li>
                         <Share />{" "}
                         {t(
-                          "Dans Safari, touchez Partager.|In Safari, tap Share.|في سفاري، اضغط على مشاركة.",
+                          iosChrome
+                            ? "Dans Chrome, touchez Partager à droite de la barre d’adresse.|In Chrome, tap Share to the right of the address bar.|اضغط على مشاركة يمين شريط العنوان في كروم."
+                            : "Dans Safari, touchez Partager.|In Safari, tap Share.|في سفاري اضغط مشاركة.",
                         )}
-                      </>
-                    ) : (
-                      <>
+                      </li>
+                      <li>
+                        {t(
+                          "Faites défiler puis touchez « Sur l’écran d’accueil ».|Scroll down and tap Add to Home Screen.|مرّر ثم اضغط على إضافة إلى الشاشة الرئيسية.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          "Activez « Ouvrir comme app web » si proposé, puis touchez Ajouter.|Enable Open as Web App if offered, then tap Add.|فعّل الفتح كتطبيق ويب إن ظهر، ثم اضغط إضافة.",
+                        )}
+                      </li>
+                    </>
+                  ) : (
+                    <>
+                      <li>
                         <EllipsisVertical />{" "}
                         {t(
-                          "Dans Chrome, ouvrez le menu.|In Chrome, open the menu.|افتح قائمة كروم.",
+                          "Dans Chrome, ouvrez le menu en haut à droite.|In Chrome, open the top right menu.|افتح قائمة كروم أعلى المتصفح.",
                         )}
-                      </>
-                    )}
-                  </li>
-                  <li>
-                    {t(
-                      apple
-                        ? "Choisissez « Sur l’écran d’accueil ».|Choose Add to Home Screen.|اختر الإضافة إلى الشاشة الرئيسية."
-                        : "Choisissez « Installer et créer un raccourci » ou « Ajouter à l’écran d’accueil ».|Choose Install and create shortcut or Add to Home screen.|اختر التثبيت وإنشاء اختصار أو الإضافة إلى الشاشة الرئيسية.",
-                    )}
-                  </li>
-                  <li>
-                    {t(
-                      apple
-                        ? "Activez « Ouvrir comme app web » si proposé, puis touchez Ajouter.|Turn on Open as Web App if shown, then tap Add.|فعّل الفتح كتطبيق ويب إن ظهر، ثم اضغط على إضافة."
-                        : "Touchez Installer et confirmez.|Tap Install and confirm.|اضغط على تثبيت وأكّد.",
-                    )}
-                  </li>
-                </ol>
-                <small>
-                  {t(
-                    "Si ce lien s’ouvre dans une messagerie, ouvrez-le dans le navigateur du téléphone.|If this link opened in a messaging app, open it in your phone’s browser.|إذا فتحت الرابط في تطبيق الرسائل، فافتحه في متصفح الهاتف.",
+                      </li>
+                      <li>
+                        {t(
+                          "Touchez « Installer et créer un raccourci » ou « Ajouter à l’écran d’accueil ».|Tap Install and create shortcut or Add to Home screen.|اختر التثبيت وإنشاء اختصار أو الإضافة إلى الشاشة الرئيسية.",
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          "Touchez Installer ou Ajouter et confirmez.|Tap Install or Add and confirm.|اضغط تثبيت أو إضافة وأكّد.",
+                        )}
+                      </li>
+                    </>
                   )}
-                </small>
+                </ol>
+                {!desktop && (
+                  <small>
+                    {t(
+                      apple
+                        ? "Option absente ? Ouvrez le lien dans Safari et vérifiez « Modifier les actions » dans Partager.|Missing the option? Open in Safari and check Edit Actions in Share.|إذا لم يظهر الخيار افتح الرابط في سفاري واختر تعديل الإجراءات ضمن مشاركة."
+                        : "Depuis une messagerie, copiez le lien et collez-le dans Chrome.|From a messaging app, copy this link and paste it into Chrome.|من تطبيق المراسلة انسخ الرابط والصقه في كروم.",
+                    )}
+                  </small>
+                )}
                 <button className="soft wide" onClick={copyLink}>
                   {t(
                     copied

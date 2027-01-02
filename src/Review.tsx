@@ -1,3 +1,5 @@
+import { checkRegion, saveAnswer, recordCheck } from "./assessment";
+import { Anatomy } from "./Anatomy";
 import { AssessmentButton } from "./Assessment";
 import { useState } from "react";
 import {
@@ -339,35 +341,6 @@ export function Weekly({ today }: { today: Date }) {
   );
 }
 
-// One half of the anatomy, mirrored around the midline.
-const front: Partial<Record<Region, string>> = {
-  chest: "M51 40 Q68 33 77 45 L74 57 Q63 65 51 58Z",
-  shoulders: "M66 35 Q83 33 85 54 L77 49 Q74 39 66 35Z",
-  biceps: "M78 51 Q88 53 89 78 L81 77 Q74 68 78 51Z",
-  grip: "M81 79 L90 79 Q96 88 95 108 L89 109Z",
-  abs: "M51 61 L62 63 L61 95 L51 101Z",
-  sides: "M63 63 L74 58 L69 87 L62 96Z",
-  hips: "M69 88 Q77 96 76 117 L64 97Z",
-  inner: "M51 103 L61 98 L57 137 L53 127Z",
-  quads: "M62 99 Q83 117 71 154 L60 155 Q54 141 62 99Z",
-  calves: "M61 165 L72 164 Q76 182 70 204 L65 204Z",
-};
-const back: Partial<Record<Region, string>> = {
-  ...front,
-  chest: undefined,
-  abs: undefined,
-  biceps: undefined,
-  quads: undefined,
-  inner: undefined,
-  hips: undefined,
-  traps: "M51 29 L69 37 L52 60Z",
-  back: "M69 39 L76 49 L71 71 L52 80 L52 62Z",
-  lumbar: "M52 82 L66 76 L65 95 L52 99Z",
-  triceps: "M78 51 Q88 53 89 78 L81 77 Q74 68 78 51Z",
-  glutes: "M51 101 Q67 89 76 106 Q78 124 54 119Z",
-  hams: "M54 121 Q67 125 76 118 L71 155 L60 155Z",
-  calves: "M60 164 Q77 156 75 182 L69 202 L64 199Z",
-};
 export function Strength({
   today,
   start,
@@ -406,53 +379,7 @@ export function Strength({
             "Séries de force cette semaine · touchez une zone|Strength sets this week · tap a region|مجموعات القوة هذا الأسبوع · اختر منطقة",
           )}
         </small>
-        <div className="anatomy">
-          {[front, back].map((parts, i) => (
-            <svg
-              key={i}
-              viewBox="0 0 100 225"
-              aria-label={t(i ? "Dos|Back|خلف" : "Face|Front|أمام")}
-            >
-              <ellipse cx="50" cy="16" rx="11" ry="14" fill="#b9ccc6" />
-              {[false, true].map((flip) => (
-                <g
-                  key={String(flip)}
-                  transform={flip ? "translate(100,0) scale(-1,1)" : ""}
-                >
-                  <path
-                    fill="#dbe6e1"
-                    d="M50 24H57L59 32L76 36Q87 39 87 55L91 78Q97 92 96 107L99 118L93 127L87 113L79 81L74 66L70 85Q80 108 78 124L73 158Q81 175 71 202L77 217L62 217L60 193L57 163L50 115Z"
-                  />
-                  {Object.entries(parts).map(([k, path]) => {
-                    if (!path) return null;
-                    const r = k as Region,
-                      n = volume(r);
-                    return (
-                      <path
-                        key={r}
-                        d={path}
-                        fill={
-                          region === r
-                            ? "#bd581c"
-                            : n >= 4
-                              ? "#08594f"
-                              : n
-                                ? "#42a58b"
-                                : "#b3c9c1"
-                        }
-                        stroke="white"
-                        strokeWidth=".8"
-                        onClick={() => select(r)}
-                      >
-                        <title>{t(muscles[r]) + " · " + n}</title>
-                      </path>
-                    );
-                  })}
-                </g>
-              ))}
-            </svg>
-          ))}
-        </div>
+        <Anatomy region={region} select={select} score={volume} />
         <div className="legend">
           {[0, 1, 4].map((n, i) => (
             <span key={n}>
@@ -482,7 +409,7 @@ export function Strength({
           </b>
         </div>
         {history
-          .filter((c) => inRegion(c.exercise, region))
+          .filter((c) => checkRegion(c) === region)
           .slice(-1)
           .map((c) => (
             <small key={c.date}>
@@ -564,7 +491,7 @@ export function Strength({
                 .slice(-3)
                 .reverse()
                 .map((c) => (
-                  <div className="row wrap" key={c.date}>
+                  <div className="row wrap" key={c.date + "-" + checkRegion(c)}>
                     <small>
                       {fmt(new Date(c.date + "T12:00"), {
                         dateStyle: "medium",
@@ -626,18 +553,9 @@ export function Strength({
               className="primary"
               disabled={!load || !reps}
               onClick={async () => {
-                const date = key(today);
-                if (
-                  await save({
-                    ...data,
-                    checks: [
-                      ...history.filter(
-                        (c) => c.date !== date || c.exercise !== test,
-                      ),
-                      { date, exercise: test, load, reps, effort },
-                    ],
-                  })
-                )
+                const result = recordCheck(data, test, load, reps, effort);
+                const target = checkRegion(result);
+                if (target && (await save(saveAnswer(data, target, result))))
                   choose("");
               }}
             >

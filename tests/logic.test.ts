@@ -86,3 +86,33 @@ test("older profiles retain the default home photo and gender does not change pl
     assert.deepEqual(plan(value, date), plan(d, date));
   }
 });
+
+import { switchVenue } from "../src/library";
+test("venue inventory, age and movement preferences affect recommendations", () => {
+  const d = initial(date.getDay());
+  d.profile.age = 16;
+  d.profile.days = [date.getDay()];
+  d.profile.experience = true;
+  const gear = d.profile.gear;
+  d.profile = switchVenue(d.profile, "gym");
+  assert.ok(schema.safeParse(d).success);
+  assert.ok(plan(d, date).includes("legpress"));
+  assert.ok(
+    !eligible(d.profile).some((e) => e.hard || e.gear.includes("barbell")),
+  );
+  d.profile.gear = d.profile.gear.filter((g) => g !== "legpress");
+  d.profile = switchVenue(d.profile, "home");
+  assert.deepEqual(d.profile.gear, gear);
+  d.profile = switchVenue(d.profile, "gym");
+  assert.ok(!plan(d, date).includes("legpress"));
+  d.profile.limits = ["knee"];
+  assert.ok(!plan(d, date).includes("legextension"));
+  d.profile = switchVenue(d.profile, "home");
+  d.profile.limits = [];
+  d.profile.age = 72;
+  d.profile.experience = false;
+  assert.ok(plan(d, date).includes("balance"));
+  assert.equal(prescription(d, "curl").sets, 1);
+  d.profile.age = 15;
+  assert.ok(!schema.safeParse(d).success);
+});

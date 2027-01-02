@@ -15,14 +15,19 @@ export type StartPose =
   | "hang"
   | "bridge"
   | "hinge"
+  | "sithinge"
+  | "calf"
+  | "sitcalf"
+  | "sidelean"
   | "hamstring";
 export type Tracking = {
   pose: StartPose;
+  seated?: boolean;
   joints: [number, number, number];
   start: number;
   travel: number;
   view: "side" | "front" | "arms";
-  measure?: "curl" | "squat" | "stand" | "extend" | "hold";
+  measure?: "curl" | "squat" | "stand" | "extend" | "hold" | "heel" | "lean";
 };
 export const curl: Tracking = {
   pose: "curl",
@@ -89,10 +94,27 @@ function framing(
   if (!points.length) return "frame";
   if (view === "arms") return;
   const [a, b, h, k] = [11, 12, 23, 24].map((i) => points[i]);
-  if (![a, b, h, k].every((p) => score(p) > 0.47)) return "bodyVisible";
+  if (![a, b, h, k].every((p) => score(p) > 0.47)) {
+    // At a true side angle the far shoulder and hip can be occluded.
+    if (
+      view === "side" &&
+      [a, b, h, k].every((p) => Number.isFinite(p?.visibility))
+    ) {
+      const visible = [
+        [a, h],
+        [b, k],
+      ].filter((pair) => pair.every((p) => score(p) > 0.6));
+      if (
+        visible.length === 1 &&
+        distance(visible[0][0], visible[0][1], ratio) > 0.11
+      )
+        return;
+    }
+    return "bodyVisible";
+  }
   const torso = (distance(a, h, ratio) + distance(b, k, ratio)) / 2;
   if (torso < 0.11) return "nearer";
-  if (torso > 0.7) return "farther";
+  if (torso > 0.86) return "farther";
   const spread = (Math.abs(a.x - b.x) * ratio) / torso;
   if (view === "side" && spread > 0.65) return "side";
   if (view === "front" && spread < 0.46) return "front";
@@ -124,7 +146,13 @@ function matchesStart(
     case "raise":
       return down(s, e) && down(s, h);
     case "press":
-      return down(w, e, 0.35) && w.y < s.y + 0.12 * distance(s, h, ratio);
+      return (
+        down(w, e, 0.35) &&
+        w.y <
+          s.y +
+            0.12 *
+              (score(h) > 0.47 ? distance(s, h, ratio) : distance(s, e, ratio))
+      );
     case "wall":
       return horizontal(s, w) && down(s, h);
     case "pushup":
@@ -135,6 +163,12 @@ function matchesStart(
       return horizontal(s, h, 0.32) && down(e, w, 0.23);
     case "bridge":
       return horizontal(s, h) && k.y < h.y;
+    case "sidelean":
+      return down(s, h, 0.94) && down(s, e);
+    case "calf":
+      return down(h, k) && down(k, f) && down(s, h);
+    case "sitcalf":
+    case "sithinge":
     case "leg":
     case "chair":
       return horizontal(h, k, 0.68) && down(k, f) && down(s, h);
@@ -163,9 +197,11 @@ export class Counter {
   private anchor = 0;
   private origin: Point[] = [];
   private frontal = false;
+  private wristHidden = false;
   constructor(
     public config: Tracking,
     private range = 1,
+    private preferred?: number,
   ) {}
   reset() {
     this.side = -1;
@@ -173,6 +209,7 @@ export class Counter {
     this.origin = [];
     this.phase = "setup";
     this.frontal = false;
+    this.wristHidden = false;
     this.anchor = this.stable = this.peak = this.endSince = 0;
   }
   lost(cue: Framing = "frame"): Observation {
@@ -192,13 +229,48 @@ export class Counter {
     if (people.length !== 1)
       return this.lost(people.length ? "alone" : "frame");
     const points = people[0],
-      issue = framing(points, ratio, this.config.view);
-    if (issue) return this.lost(issue);
+      issue =
+        this.config.pose === "press" &&
+        [11, 12].every((i) => score(points[i]) > 0.6) &&
+        Math.abs(points[11].x - points[12].x) * ratio > 0.16 &&
+        [23, 24].some((i) => score(points[i]) < 0.47)
+          ? undefined
+          : framing(points, ratio, this.config.view);
+    if (issue) return { ...this.lost(issue), landmarks: points };
+    // At elbow height a frontal curl can hide the wrist for a frame.
+    // Pause only after reaching the target, with the upper arm in view.
+    if (this.wristHidden && t - this.last > 250) this.reset();
+    this.wristHidden = false;
+    if (
+      this.frontal &&
+      this.phase === "back" &&
+      t > this.last &&
+      t - this.last <= 250 &&
+      score(points[11 + this.side]) >= 0.6 &&
+      score(points[13 + this.side]) >= 0.6 &&
+      score(points[15 + this.side]) < 0.6
+    ) {
+      this.wristHidden = true;
+      return {
+        cue: "armVisible",
+        count: false,
+        atStart: false,
+        calibrated: true,
+        landmarks: points,
+        joints: [],
+        side: this.side,
+        confidence: 0,
+        progress: 0,
+      };
+    }
     const setup =
       this.phase === "setup" || t - this.last > 550 || t <= this.last;
     const r = this.update(points, t, ratio);
-    if (r.side < 0) return r;
+    if (r.side < 0) return { ...r, landmarks: points };
     r.landmarks = points;
+    // Render the observed limb on the same frame as the rest of the body.
+    // The filtered angles are only used by the counter.
+    r.joints = this.config.joints.map((i) => points[i + r.side]);
     if (setup || r.atStart) {
       const match = matchesStart(this.config.pose, points, r.side, ratio);
       if (!match) {
@@ -248,7 +320,7 @@ export class Counter {
     const sides = [get(0), get(1)];
     const strengths = sides.map(quality);
     // Prefer the near limb when both are visible, then lock it through the cycle.
-    let side = this.side;
+    let side = this.preferred ?? this.side;
     if (side < 0) {
       side = Number(strengths[1] > strengths[0]);
       if (Math.min(...strengths) > 0.78) {
@@ -272,13 +344,20 @@ export class Counter {
     if (!this.frontal && distance(input[1], input[2], ratio) < 0.045)
       return this.lost(joints.includes(25) ? "legVisible" : "armVisible");
     this.side = side;
-    const k = 1 - Math.exp(-dt / 75);
+    const k = 1 - Math.exp(-dt / 50);
     this.smooth = input.map(({ x, y }, i) => {
       const a = this.smooth[i];
       return a ? { x: a.x + k * (x - a.x), y: a.y + k * (y - a.y) } : { x, y };
     });
     const [a, b, c] = this.smooth;
-    const value = angle(this.smooth.map((p) => ({ ...p, x: p.x * ratio })));
+    // A heel lift rotates the foot around the toe. For lateral leans
+    // use trunk tilt, independent of how the user holds the arms.
+    const value =
+      measure === "heel"
+        ? (Math.atan2(c.y - b.y, Math.abs((c.x - b.x) * ratio)) * 180) / Math.PI
+        : measure === "lean"
+          ? (Math.atan2((b.x - c.x) * ratio, c.y - b.y) * 180) / Math.PI
+          : angle(this.smooth.map((p) => ({ ...p, x: p.x * ratio })));
     const sign = Math.sign(travel);
     let progress = 0;
     const result = (cue: Cue, count = false): Observation => ({
@@ -297,6 +376,13 @@ export class Counter {
     });
     if (this.phase === "setup") {
       const relaxed = measure === "curl" && c.y - b.y < upper * 0.42;
+      if (
+        (measure === "lean" && Math.abs(value) > 12) ||
+        (measure === "heel" && (value < -7 || value > 40))
+      ) {
+        this.stable = 0;
+        return result("position");
+      }
       if (
         relaxed ||
         (value - start) * sign > 9 ||
@@ -319,6 +405,19 @@ export class Counter {
     const angleProgress =
       ((value - this.base) * sign) / (Math.abs(travel) * this.range);
     progress = angleProgress;
+    if (measure === "lean") progress = Math.abs(angleProgress);
+    if (measure === "heel") {
+      const foot = distance(b0, c0, ratio);
+      if (
+        distance(c, c0, ratio) > foot * 0.36 ||
+        Math.abs(c.y - c0.y) > foot * 0.19
+      )
+        return this.lost("legVisible");
+      progress = Math.min(
+        angleProgress,
+        (b0.y - b.y) / (foot * 0.24 * this.range),
+      );
+    }
     if (this.frontal) {
       // Measure wrist travel relative to the elbow, in calibrated upper-arm lengths.
       // The projected elbow angle is ambiguous as the forearm points at the lens.
@@ -379,5 +478,89 @@ export class Counter {
       return result("return");
     }
     return result("move");
+  }
+}
+
+// Track both sides independently until one starts a rep. Keep that limb
+// through the return so a simultaneous two-arm movement counts once.
+export class MovementTracker {
+  private counters: Counter[];
+  private active = -1;
+  private highlighted = -1;
+  private last = -Infinity;
+  private torso: Point[] = [];
+  constructor(
+    private config: Tracking,
+    range: number,
+  ) {
+    this.counters =
+      config.measure === "hold"
+        ? [new Counter(config, range)]
+        : [0, 1].map((side) => new Counter(config, range, side));
+  }
+  reset() {
+    this.counters.forEach((c) => c.reset());
+    this.active = -1;
+    this.torso = [];
+    this.highlighted = -1;
+  }
+  lost(cue: Framing = "frame") {
+    this.reset();
+    return this.counters[0].lost(cue);
+  }
+  analyze(people: Point[][], t: number, ratio: number): Observation {
+    if (t - this.last > 550 || t <= this.last) this.reset();
+    this.last = t;
+    if (!people.length) return this.lost();
+    // In a gym, keep a previously acquired subject only if the torso
+    // remains unambiguous. Never choose by detector array order.
+    const torso = (pose: Point[]) => [11, 12, 23, 24].map((i) => pose[i]);
+    const near = people.filter((p) => {
+      const offsets = torso(p).flatMap((point, i) =>
+        score(point) > 0.45 && score(this.torso[i]) > 0.45
+          ? [distance(point, this.torso[i], ratio)]
+          : [],
+      );
+      return (
+        offsets.length >= 2 &&
+        offsets.reduce((a, b) => a + b, 0) / offsets.length < 0.14
+      );
+    });
+    if (people.length > 1 && near.length !== 1) return this.lost("alone");
+    const person = near[0] ?? people[0];
+    if (
+      !near.length &&
+      this.torso.filter((p) => score(p) > 0.45).length >= 2 &&
+      torso(person).filter((p) => score(p) > 0.45).length >= 2
+    )
+      this.reset();
+    this.torso = torso(person);
+    const results = this.counters.map((c) => c.analyze([person], t, ratio));
+    if (this.active >= 0) {
+      const result = results[this.active];
+      if (!result.calibrated || result.count || result.atStart) {
+        results.forEach((_, i) => {
+          if (i !== this.active && !results[i].atStart)
+            this.counters[i].reset();
+        });
+        this.active = -1;
+      }
+      return result;
+    }
+    // Keep a steady highlight at rest despite tiny confidence fluctuations.
+    // Once either side moves, progress takes priority over that preference.
+    const rank = (r: Observation) =>
+      Number(r.calibrated) * 4 +
+      r.progress * 2 +
+      r.confidence +
+      (r.side >= 0 && r.side === this.highlighted && r.progress < 0.15
+        ? 0.08
+        : 0);
+    const i =
+      results.length === 2 && rank(results[1]) > rank(results[0]) ? 1 : 0;
+    const result = results[i];
+    this.highlighted = result.side;
+    if (result.calibrated && result.progress >= 0.25) this.active = i;
+    return result;
   }
 }

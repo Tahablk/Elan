@@ -51,6 +51,42 @@ try {
     await click("Enregistrer et continuer");
   };
   await page.goto(url);
+  await page.locator(".muscleIndex summary").tap();
+  assert.equal(await page.locator(".muscleIndex button").count(), 16);
+  await page.locator('[data-region="biceps"]').tap();
+  await dialog("Biceps");
+  await page.getByLabel("Mouvement", { exact: true }).selectOption("hammer");
+  await click("Saisie manuelle");
+  await page
+    .getByRole("spinbutton", { name: "Charge par main (kg)" })
+    .fill("2.5");
+  await page
+    .getByRole("spinbutton", { name: "Répétitions effectuées (1–15)" })
+    .fill("7");
+  await click("Adapté");
+  await click("Enregistrer le test");
+  await page.locator(".benchmark").waitFor();
+  assert.equal(state.data.checks.length, 1);
+  assert.equal(state.data.checks[0].region, "biceps");
+  assert.equal(state.data.checks[0].exercise, "hammer");
+  assert.equal(state.data.checks[0].load, 2.5);
+  assert.equal(state.data.checks[0].reps, 7);
+  assert.equal(state.data.profile.routine, undefined);
+  assert.equal(state.data.workouts.length, 0);
+  await page.reload();
+  await page.locator(".muscleDashboard").waitFor();
+  await page.getByLabel("Muscle", { exact: true }).selectOption("biceps");
+  assert.match(await page.locator(".benchmark").innerText(), /7 × 2,5 kg/);
+  await page.screenshot({ path: "/tmp/elan-dashboard-result.png" });
+  await click("Refaire le test");
+  assert.equal(
+    await page.getByLabel("Mouvement", { exact: true }).inputValue(),
+    "hammer",
+  );
+  await click("Annuler");
+  // Start the full assessment on a clean profile.
+  state.data = initial(new Date().getDay());
+  await page.reload();
   await page.locator(".assessmentLink").first().tap();
   await dialog("Bilan musculaire");
   assert.equal(await page.locator(".testList button").count(), 16);
