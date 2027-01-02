@@ -45,7 +45,7 @@ try {
     },
     catalog.map((ex) => ex.id),
   );
-  console.log("All 198 recordings decoded and have audible signal.");
+  console.log("All 207 recordings decoded and have audible signal.");
   await click("Suivre un proche");
   await name().fill("Ali");
   await click("Créer un code");

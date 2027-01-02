@@ -244,6 +244,17 @@ function setupPoints(pose: StartPose) {
   let coords = upright;
   if (["chair", "leg", "sithinge", "sitcalf"].includes(pose))
     coords = [...upright.slice(0, 4), [60, 50], [60, 70]];
+  if (pose === "barbench")
+    coords = [
+      [30, 55],
+      [30, 35],
+      [30, 15],
+      [60, 55],
+      [80, 55],
+      [80, 80],
+    ];
+  if (pose === "cablepress")
+    coords = [[40, 22], [37, 37], [50, 32], ...upright.slice(3)];
   if (pose === "wall")
     coords = [[40, 22], [56, 22], [72, 22], ...upright.slice(3)];
   if (pose === "row")
@@ -306,6 +317,8 @@ test("every camera exercise has a matching start guide and recognizes a represen
     if (!item.tracking) continue;
     const { pose } = item.tracking;
     const shared: Record<string, string> = {
+      dbbench: "barbench",
+      chestmachine: "cablepress",
       cablecurl: "curl",
       shouldermachine: "press",
       legextension: "leg",
@@ -433,5 +446,45 @@ test("new camera checks count a return and ignore stillness and foot translation
     assert.equal(reps, 0, pose);
     run(0);
     assert.equal(reps, 1, pose);
+  }
+});
+
+test("bench and cable presses count one cycle on the return", () => {
+  for (const id of ["barbench", "dbbench", "cablepress", "chestmachine"]) {
+    const config = exercise(id).tracking!;
+    const tracker = new MovementTracker(config, 0.85);
+    let reps = 0,
+      time = 0;
+    for (const extended of [false, true, false]) {
+      const points = setupPoints(config.pose);
+      if (extended) {
+        const [elbow, wrist] =
+          config.pose === "barbench"
+            ? [
+                [0.46, 0.55],
+                [0.46, 0.35],
+              ]
+            : [
+                [0.55, 0.22],
+                [0.69, 0.22],
+              ];
+        for (const side of [0, 1]) {
+          points[13 + side] = {
+            x: elbow[0] + side * 0.02,
+            y: elbow[1],
+            visibility: 1,
+          };
+          points[15 + side] = {
+            x: wrist[0] + side * 0.02,
+            y: wrist[1],
+            visibility: 1,
+          };
+        }
+      }
+      for (let i = 0; i < 15; i++)
+        if (tracker.analyze([points], (time += 70), 1).count) reps++;
+      if (extended) assert.equal(reps, 0);
+    }
+    assert.equal(reps, 1, id);
   }
 });

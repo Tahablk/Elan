@@ -21,6 +21,9 @@ export const gear: Record<string, string> = {
   chair: "Chaise stable|Stable chair|كرسي ثابت",
   dumbbell: "Haltères|Dumbbells|أثقال يدوية",
   band: "Élastique|Resistance band|شريط مقاومة",
+  bench: "Banc plat|Flat bench|مقعد مسطح",
+  chestcable:
+    "Double poulie réglable|Adjustable dual cables|بكرة مزدوجة قابلة للتعديل",
   barbell: "Barre de musculation|Barbell|بار الأثقال",
   anchor: "Ancrage pour élastique|Band anchor|مثبت للشريط",
   ...Object.fromEntries(
@@ -346,6 +349,8 @@ for (const e of catalog) {
         ? "lower"
         : "upper";
   const shared: Record<string, string> = {
+    dbbench: "barbench",
+    chestmachine: "cablepress",
     hammer: "curl",
     wide: "squat",
     barrdl: "hinge",
@@ -408,7 +413,9 @@ export function trainingSession(d: Data, date: Date) {
     ["hinge", "bridge", "glute", "hamstring", "sitcalf"],
   );
   const press = move(
-    ["chestmachine"],
+    day % 2
+      ? ["cablepress", "dbbench", "chestmachine"]
+      : ["chestmachine", "dbbench", "cablepress"],
     p.experience
       ? ["pushup", "floorpress", "wall"]
       : ["wall", "floorpress", "press"],
@@ -706,6 +713,8 @@ export function switchVenue(p: Profile, venue: "home" | "gym"): Profile {
     "lowcable",
     "bar",
     "barbell",
+    "bench",
+    "chestcable",
     ...stations.filter((e) => e.id === e.gear[0]).map((e) => e.id),
   ];
   return {
@@ -722,4 +731,13 @@ export function profileNote(p: Profile) {
   if (older(p))
     return "65 ans et plus · Combinez marche, renforcement et équilibre selon vos capacités. Utilisez un appui stable si nécessaire.|65+ · Combine walking, strength and balance at your own pace. Use stable support when needed.|من 65 سنة · اجمع بين المشي والقوة والتوازن حسب قدرتك. استخدم دعامة ثابتة عند الحاجة.";
   return "Alternez les groupes musculaires et gardez du temps pour récupérer.|Alternate muscle groups and allow time for recovery.|نوّع المجموعات العضلية وخصص وقتاً للتعافي.";
+}
+
+export function loadNote(ex: Exercise) {
+  if (ex.gear.includes("barbell"))
+    return "Notez le poids de la barre et de tous les disques ensemble.|Enter the bar plus all plates together.|سجل وزن البار وجميع الأوزان معا.";
+  if (ex.id === "cablepress")
+    return "Additionnez les charges des deux poulies.|Enter the sum of both cable stacks.|اجمع وزني البكرتين.";
+  if (ex.totalLoad)
+    return "Réglez la machine avec un encadrant. Notez le poids affiché sur cette machine.|Ask a coach to check the setup. Log the weight shown on this machine.|اطلب من مدرب ضبط الجهاز وسجّل الوزن الظاهر عليه.";
 }

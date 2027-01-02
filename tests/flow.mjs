@@ -177,6 +177,8 @@ try {
     };
   }, images);
   await click("Démarrer avec caméra");
+  await page.locator(".cameraStage:not(.expanded)").waitFor();
+  await click("Plein écran");
   const pose = (state) =>
     page
       .locator('.expanded[data-state="' + state + '"]')
@@ -191,6 +193,22 @@ try {
   await page.evaluate(() => (window.pose = 0));
   await pose("ready");
   await text("1 / 8");
+  await page.evaluate(
+    () => (window.activeVideo = document.querySelector("video").srcObject),
+  );
+  await click("Réduire la caméra");
+  await page.locator(".cameraStage:not(.expanded)").waitFor();
+  await text("1 / 8");
+  await click("Plein écran");
+  await pose("ready");
+  await text("1 / 8");
+  assert.ok(
+    await page.evaluate(
+      () =>
+        document.querySelector("video").srcObject === window.activeVideo &&
+        window.activeVideo.active,
+    ),
+  );
   await shot("camera");
   await click("Fin de série");
   await text("Démarrer la série suivante");
@@ -232,6 +250,7 @@ try {
     .first()
     .tap();
   await click("Compter avec la caméra");
+  await click("Plein écran");
   await pose("ready");
   await page.evaluate(() => (window.pose = 1));
   await pose("moving");
@@ -255,6 +274,7 @@ try {
   await page.getByLabel("Muscle", { exact: true }).selectOption("biceps");
   await click("Refaire le test");
   await click("Compter avec la caméra");
+  await click("Plein écran");
   await pose("ready");
   await page.evaluate(() => (window.pose = 1));
   await pose("moving");

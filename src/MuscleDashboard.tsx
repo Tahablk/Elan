@@ -1,6 +1,13 @@
 import { useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, Settings2 } from "lucide-react";
-import { Anatomy } from "./Anatomy";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Settings2,
+} from "lucide-react";
+import { tiers, muscleLevels } from "./muscleLevels";
+import { Anatomy, LevelKey, LevelMark } from "./Anatomy";
 import { Assessment } from "./Assessment";
 import { testGroups, checkRegion } from "./assessment";
 import { eligible, exercise } from "./library";
@@ -14,9 +21,19 @@ const feelings = {
   ok: "Adapté|Comfortable|مناسب",
   hard: "Difficile|Difficult|صعب",
 };
-export function MuscleDashboard() {
+export function MuscleDashboard({ onApplied }: { onApplied: () => void }) {
   const { p, t, data, settings, num, fmt } = useApp();
   const groups = testGroups(eligible(p));
+  const activity = muscleLevels(data);
+  const suggested = (r: Region) => {
+    const g = groups.find((g) => g.region === r);
+    const last = levels.get(r);
+    return (
+      g?.choices.find((e) => e.id === last?.exercise) ??
+      g?.choices.find((e) => e.tracking) ??
+      g?.choices[0]
+    );
+  };
   const history = data.checks ?? [];
   const levels = new Map<Region, CheckResult>();
   for (const c of history) {
@@ -39,7 +56,7 @@ export function MuscleDashboard() {
   }
   const [picked, pick] = useState<Region>();
   const index = useRef<HTMLDetailsElement>(null);
-  const [testing, test] = useState<Region>();
+  const [testing, test] = useState<Region | "all">();
   const region =
     picked ??
     groups.find((g) => !levels.has(g.region))?.region ??
@@ -81,10 +98,19 @@ export function MuscleDashboard() {
     <section className="muscleDashboard">
       <div className="row">
         <h2>{t("Mes niveaux|My benchmarks|مستوياتي")}</h2>
-        <span className="coverage">
-          <Check size={17} />
-          {num(levels.size)} / {num(regions.length)}
-        </span>
+        <button
+          className="coverage"
+          onClick={() => test("all")}
+          aria-label={t(
+            "Tester tout le corps|Test the whole body|اختبار الجسم بالكامل",
+          )}
+        >
+          {t("Bilan|Test|تقييم")}{" "}
+          <bdi dir="ltr">
+            {num(levels.size)} / {num(regions.length)}
+          </bdi>
+          <ChevronRight className="arrow" size={16} />
+        </button>
       </div>
       <div className="coverageBar" aria-hidden="true">
         {regions.map((r, i) => (
@@ -92,11 +118,7 @@ export function MuscleDashboard() {
         ))}
       </div>
       <div className="muscleFocus">
-        <Anatomy
-          region={region}
-          select={pick}
-          score={(r) => (levels.has(r) ? 4 : 0)}
-        />
+        <Anatomy region={region} select={pick} score={(r) => activity[r]} />
         <div className="levelDetail">
           <select
             aria-label={t("Muscle|Muscle|عضلة")}
@@ -109,6 +131,10 @@ export function MuscleDashboard() {
               </option>
             ))}
           </select>
+          <span className="levelName">
+            <LevelMark level={activity[region]} />
+            {t(tiers[activity[region]].name)}
+          </span>
           {c ? (
             <div className="benchmark" role="status">
               <strong dir="auto">{value(c)}</strong>
@@ -131,9 +157,7 @@ export function MuscleDashboard() {
           ) : (
             <p>
               {group
-                ? t(
-                    "Choisissez un exercice et notez votre premier résultat.|Choose an exercise and record your first result.|اختر تمرينًا وسجّل أول نتيجة.",
-                  )
+                ? t(suggested(region)!.name)
                 : t(
                     "Vérifiez votre matériel et vos limites.|Review equipment and movement limits.|راجع المعدات والقيود.",
                   )}
@@ -161,6 +185,7 @@ export function MuscleDashboard() {
           </button>
         </div>
       </div>
+      <LevelKey />
       <details className="muscleIndex" ref={index}>
         <summary>
           {t("Tous les muscles|All muscles|كل العضلات")}{" "}
@@ -182,7 +207,22 @@ export function MuscleDashboard() {
                 else settings();
               }}
             >
-              <span>{t(muscles[r])}</span>
+              <span className="levelName">
+                <LevelMark level={activity[r]} />
+                {t(muscles[r])}
+              </span>
+              <small>
+                {t(tiers[activity[r]].name)} · {num(activity[r])}/4
+              </small>
+              {suggested(r) && (
+                <small>
+                  {t(
+                    levels.has(r)
+                      ? exercise(levels.get(r)!.exercise).name
+                      : suggested(r)!.name,
+                  )}
+                </small>
+              )}
               <small>
                 {levels.has(r) && <Check size={15} />}
                 {status(r)}
@@ -193,11 +233,18 @@ export function MuscleDashboard() {
       </details>
       {testing && (
         <Assessment
-          single={testing}
+          single={testing === "all" ? undefined : testing}
           close={() => test(undefined)}
           applied={() => {
             test(undefined);
             if (index.current) index.current.open = false;
+            if (testing === "all") onApplied();
+            else
+              requestAnimationFrame(() =>
+                index.current
+                  ?.closest("section")
+                  ?.scrollIntoView({ block: "center" }),
+              );
           }}
         />
       )}

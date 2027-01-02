@@ -77,6 +77,7 @@ try {
   await page.locator(".muscleDashboard").waitFor();
   await page.getByLabel("Muscle", { exact: true }).selectOption("biceps");
   assert.match(await page.locator(".benchmark").innerText(), /7 × 2,5 kg/);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "/tmp/elan-dashboard-result.png" });
   await click("Refaire le test");
   assert.equal(
@@ -84,10 +85,54 @@ try {
     "hammer",
   );
   await click("Annuler");
+  await page
+    .locator('[data-muscle="biceps"][data-level="1"]')
+    .first()
+    .waitFor();
+  await page.locator('[data-muscle="chest"][data-level="0"]').first().waitFor();
+  state.data.profile.experience = true;
+  await page.reload();
+  await click("En salle");
+  await page
+    .locator('.venueChoice [aria-pressed="true"]')
+    .filter({ hasText: "En salle" })
+    .waitFor();
+  await page.reload();
+  await page
+    .locator('.venueChoice [aria-pressed="true"]')
+    .filter({ hasText: "En salle" })
+    .waitFor();
+  await page.getByLabel("Muscle", { exact: true }).selectOption("chest");
+  await click("Tester");
+  await dialog("Pectoraux");
+  const choice = page.getByLabel("Mouvement", { exact: true });
+  await choice.selectOption("dbbench");
+  await weight.waitFor();
+  await choice.selectOption("cablepress");
+  await page.getByRole("slider", { name: "Charge totale (kg)" }).waitFor();
+  await choice.selectOption("barbench");
+  await page.getByRole("button", { name: "Compter avec la caméra" }).waitFor();
+  await click("Saisie manuelle");
+  await page.getByRole("spinbutton", { name: "Charge totale (kg)" }).fill("30");
+  await page
+    .getByRole("spinbutton", { name: "Répétitions effectuées (1–15)" })
+    .fill("6");
+  await click("Adapté");
+  await click("Enregistrer le test");
+  await page.locator('[data-muscle="chest"][data-level="1"]').first().waitFor();
+  assert.equal(state.data.checks.at(-1).load, 30);
+  assert.equal(state.data.checks.at(-1).exercise, "barbench");
+  await click("À la maison");
+  await page
+    .locator('.venueChoice [aria-pressed="true"]')
+    .filter({ hasText: "À la maison" })
+    .waitFor();
+  assert.equal(state.data.profile.gear.includes("bench"), false);
+  assert.equal(state.data.checks.length, 2);
   // Start the full assessment on a clean profile.
   state.data = initial(new Date().getDay());
   await page.reload();
-  await page.locator(".assessmentLink").first().tap();
+  await click("Tester tout le corps");
   await dialog("Bilan musculaire");
   assert.equal(await page.locator(".testList button").count(), 16);
   await click("Commencer le bilan");

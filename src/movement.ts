@@ -1,5 +1,7 @@
 export type Point = { x: number; y: number; z?: number; visibility?: number };
 export type StartPose =
+  | "barbench"
+  | "cablepress"
   | "curl"
   | "band"
   | "squat"
@@ -153,6 +155,10 @@ function matchesStart(
             0.12 *
               (score(h) > 0.47 ? distance(s, h, ratio) : distance(s, e, ratio))
       );
+    case "barbench":
+      return horizontal(s, h) && down(w, s, 0.65);
+    case "cablepress":
+      return down(s, h) && horizontal(e, w, 0.5) && w.y < h.y;
     case "wall":
       return horizontal(s, w) && down(s, h);
     case "pushup":
@@ -344,7 +350,7 @@ export class Counter {
     if (!this.frontal && distance(input[1], input[2], ratio) < 0.045)
       return this.lost(joints.includes(25) ? "legVisible" : "armVisible");
     this.side = side;
-    const k = 1 - Math.exp(-dt / 50);
+    const k = 1 - Math.exp(-dt / 75);
     this.smooth = input.map(({ x, y }, i) => {
       const a = this.smooth[i];
       return a ? { x: a.x + k * (x - a.x), y: a.y + k * (y - a.y) } : { x, y };
@@ -457,7 +463,7 @@ export class Counter {
       this.peak = Math.max(this.peak, progress);
       if (progress >= 1) {
         if (!this.endSince) this.endSince = t;
-        if (t - this.endSince >= 65 && t - this.began >= 180) {
+        if (t - this.endSince >= 110 && t - this.began >= 240) {
           this.phase = "back";
           this.since = t;
         }
@@ -470,7 +476,7 @@ export class Counter {
       }
     }
     if (this.phase === "back") {
-      if (progress <= 0.26 && t - this.since >= 190) {
+      if (progress <= 0.19 && t - this.since >= 240) {
         this.phase = "out";
         this.peak = this.endSince = 0;
         return result(t - this.began < 1050 ? "slow" : "rep", true);
@@ -493,10 +499,26 @@ export class MovementTracker {
     private config: Tracking,
     range: number,
   ) {
-    this.counters =
-      config.measure === "hold"
-        ? [new Counter(config, range)]
-        : [0, 1].map((side) => new Counter(config, range, side));
+    // Keep the original near-side lock for movements where both sides
+    // move together. Independent limbs need separate starting angles.
+    const together = [
+      "squat",
+      "barbench",
+      "cablepress",
+      "chair",
+      "wall",
+      "pushup",
+      "bridge",
+      "hinge",
+      "sithinge",
+      "sidelean",
+      "calf",
+      "sitcalf",
+      "hang",
+    ].includes(config.pose);
+    this.counters = together
+      ? [new Counter(config, range)]
+      : [0, 1].map((side) => new Counter(config, range, side));
   }
   reset() {
     this.counters.forEach((c) => c.reset());

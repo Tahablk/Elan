@@ -108,9 +108,10 @@ try {
     .click();
   await click("Démarrer avec caméra");
   await page
-    .locator('.expanded[data-state="ready"] .poseGuide[data-pose="raise"]')
+    .locator(
+      '.cameraStage:not(.expanded)[data-state="ready"] .poseGuide[data-pose="raise"]',
+    )
     .waitFor({ timeout: 20000 });
-  await click("Réduire la caméra");
   await page
     .locator("dialog .cue")
     .filter({ hasText: "À votre rythme." })
@@ -200,6 +201,7 @@ try {
   page.on("request", capture);
   await click("Tester la caméra");
   await click("Activer la caméra");
+  await click("Plein écran");
   await page
     .locator('.expanded[data-state="ready"] .poseGuide[data-pose="curl"]')
     .waitFor({ timeout: 20000 });

@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). The installation copies MediaPipe’s WebAssembly runtime and downloads Google's Pose Landmarker Full and Lite models into public/pose. If interrupted, rerun `npm run model`. Your browser loads both from this app. No provider credentials are required to use a private guest profile, training, progress, camera tracking or exercise recordings.
+Open [localhost:5173](http://localhost:5173). The installation copies MediaPipe’s WebAssembly runtime and downloads Google's Pose Landmarker Lite model into public/pose. If interrupted, rerun `npm run model`. Your browser loads both from this app. No provider credentials are required to use a private guest profile, training, progress, camera tracking or exercise recordings.
 
 Use **Mes niveaux** to pick a muscle group and save an exercise result by camera or manual entry. Use **Tester la caméra** for a preview without a saved result. See the [camera guide, validation results and cost estimate](docs/camera.md).
 
@@ -90,7 +90,7 @@ The production harness starts a temporary in-memory database and loopback server
 
 ### Exercise demonstrations
 
-Each of the 66 activities opens with three short captions in the selected interface language. Watch the demo before turning on the camera. Tap the picture in the library or enlarge it during the introduction. Slow motion, pause and replay are independent of the recorded instructions. Reduced-motion mode waits for Play. Where available, the seated and dumbbell choices change the demonstration.
+Each of the 69 activities opens with three short captions in the selected interface language. Watch the demo before turning on the camera. Tap the picture in the library or enlarge it during the introduction. Slow motion, pause and replay are independent of the recorded instructions. Reduced-motion mode waits for Play. Where available, the seated and dumbbell choices change the demonstration.
 
 The app loads one 48-frame WebP sheet for the active demonstration. The library uses small still images. No renderer or video service is needed on the phone. The 72 variants ship under `public/demo`. To regenerate them locally with a C++17 compiler and the existing npm development dependencies, run `node scripts/demo/build.mjs`, or pass one variant such as `curl-seat-load`. Use `--proof` for contact sheets. The renderer uses joint rotations, two-bone inverse kinematics and fixed contact points. The demonstrations illustrate movement and do not assess the viewer's form.
 
@@ -110,7 +110,7 @@ Exercise names and instructions from `src/library.ts` and `src/more.ts` were ren
 
 ## Guided library and assistant
 
-The library now has 66 activities covering chest, thighs, biceps, triceps, shoulders, hamstrings, back, glutes and gentle mobility. Training → Exercises includes a muscle filter. Each exercise opens an explanation and schematic demonstration, a replayable spoken explanation, optional load selection where supported, then an explicit camera or manual start. The app includes 66 recordings in each of French, English and Arabic. Paid cloud speech is disabled for this budget.
+The library now has 69 activities covering chest, thighs, biceps, triceps, shoulders, hamstrings, back, glutes and gentle mobility. Training → Exercises includes a muscle filter. Each exercise opens an explanation and schematic demonstration, a replayable spoken explanation, optional load selection where supported, then an explicit camera or manual start. The app includes 69 recordings in each of French, English and Arabic. Paid cloud speech is disabled for this budget.
 
 New camera configurations cover floor push-ups, supported triceps kickbacks, shoulder presses, standing hamstring curls, hip hinges, supported rows and bridges. These count angle-based movement cycles and are experimental. A passing synthetic landmark test does not establish accuracy on people. The user has tested curls on a phone. Validate the new exercises against manual counts before relying on them. Supported hanging is an explicitly selected timed exercise with feet supported. Visibility gates its clock, but the camera cannot verify a hang, grip, equipment security or body loading. Timed sets store seconds separately from repetitions.
 

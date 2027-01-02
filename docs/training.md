@@ -2,7 +2,7 @@
 
 ## Home and gym training from age 16
 
-In **Mon profil**, enter your age and review your experience, available time, movement limits and equipment. In **Entraînement**, switch between home and the gym. Check the equipment list on first use at each location. The gym starts with a suggested set of machines. Turn off anything missing. Each location remembers its own list. Switching changes suggestions and leaves logged sessions and calendar edits intact. Record machine loads as displayed on the same station. Compare progress on that exercise over time. Machine settings and dumbbell weights are separate.
+In **Mon profil**, enter your age and review your experience, available time, movement limits and equipment. On the home screen or in **Entraînement**, switch between home and the gym. Check the equipment list on first use at each location. The gym starts with a suggested set of machines. Turn off anything missing. Each location remembers its own list. Switching changes suggestions and leaves logged sessions and calendar edits intact. Record machine loads as displayed on the same station. Compare progress on that exercise over time. Machine settings and dumbbell weights are separate.
 
 ### How the evidence informs the plan
 
@@ -15,11 +15,19 @@ The specific exercise order, equipment presets and starting caps are app design 
 
 ## Home screen muscle checks
 
-Choose a region on the front or back diagram, in the selector or in **Tous les muscles**. Orange marks the selection, teal marks other tested regions, and the counter shows how many of the 16 regions have results. Tap **Tester**, choose a compatible exercise and either watch the demonstration and start the camera or choose **Saisie manuelle**. The standard home setup offers at least two movements per region including a camera option. Movement limits and missing equipment can reduce these choices. Settings stay accessible for unavailable regions.
+Choose a region on the front or back diagram, in the selector or in **Tous les muscles**. A dark outline marks your selection. Tap **Bilan** beside the count of tested regions to start or resume the full assessment. The assessment lists areas without an eligible movement so you can check your equipment and limits. Tap **Tester**, choose a compatible exercise and either watch the demonstration and start the camera or choose **Saisie manuelle**. The standard home setup offers at least two movements per region including a camera option. Movement limits and missing equipment can reduce these choices. Settings stay accessible for unavailable regions.
 
 Your benchmark is the last result for the chosen exercise, including repetitions, load if applicable, and perceived effort. The app shows changes for the same exercise at the same effort when either load or rep count is unchanged. The diagram does not estimate isolated muscle force. A compound movement updates the chosen region only. Older checks without a target are assigned to a single matching region.
 
 A check saves immediately, independently of workout history. Repeating the same exercise for the same region on the same day replaces that day's result. Checks can inform later workouts and are available in the assessment draft. Opening the assessment lets you review the week before activating a program.
+
+### Color levels
+
+Colors measure training consistency across the last 28 days. Each of four consecutive seven-day periods ending today counts once for a muscle if it has a recorded check or a completed strength set. A check credits the selected region. A strength set credits the movement’s listed muscles. Repeating the same set on one day does not advance the level. Red means zero active periods, yellow one, green two, purple three and diamond blue four. Older tests stay available when the color changes.
+
+### Press options
+
+In **Planning et matériel**, choose a flat bench and dumbbells, a flat bench and barbell, or adjustable dual cables. Existing gym profiles may need to enable new equipment. The barbell option is for experienced adult profiles and requires a spotter and safety arms. Record both plates and bar together, both cable stacks together, or the weight per dumbbell. Each movement has its own history. The demonstrations follow the [ACE barbell](https://www.acefitness.org/resources/everyone/exercise-library/5/chest-press/) and [dumbbell press](https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/) descriptions. The camera estimates elbow movement from the side. It cannot verify safe setup or measure weight.
 
 ## Seven-day option
 

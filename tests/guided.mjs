@@ -42,7 +42,7 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await button("Entraînement").click();
   await button("Exercices").click();
-  assert.equal(await page.locator(".library > section").count(), 66);
+  assert.equal(await page.locator(".library > section").count(), 69);
   for (const name of [
     "Pompes au sol",
     "Extension triceps en arrière",
@@ -178,7 +178,7 @@ try {
   await button("Fermer").click();
   assert.deepEqual(errors, []);
   console.log(
-    "66-exercise library, explanations, weight choice, timed-hold pause and persistence, chat consent and confirmed start passed at phone size.",
+    "69-exercise library, explanations, weight choice, timed-hold pause and persistence, chat consent and confirmed start passed at phone size.",
   );
 } finally {
   await page

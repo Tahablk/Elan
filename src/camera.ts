@@ -59,11 +59,11 @@ function detector() {
     worker?.terminate();
     worker = undefined;
   }
-  async function fallback(lite = false) {
+  async function fallback() {
     stopWorker();
     if (closed) return;
     const { estimator } = await import("./pose");
-    const model = await estimator(lite);
+    const model = await estimator();
     if (closed) model.close();
     else local = model;
   }
@@ -83,11 +83,6 @@ function detector() {
         } catch {}
       }
       await fallback();
-    },
-    async useLite() {
-      local?.close();
-      local = undefined;
-      await fallback(true);
     },
     async read(video: HTMLVideoElement, t: number) {
       if (worker) {
@@ -134,7 +129,7 @@ export function track(
   deviceId?: string,
 ) {
   const model = detector(),
-    counter = new MovementTracker(config, range === 1 ? 0.9 : range);
+    counter = new MovementTracker(config, range);
   let closed = false,
     frame = 0,
     stream: MediaStream | undefined;
@@ -197,9 +192,7 @@ export function track(
       .then(() => ensureWide(source))
       .catch(() => ensureWide(source));
   }
-  let previousRatio = 0,
-    slow = 0,
-    reduced = false;
+  let previousRatio = 0;
   let next = 0,
     lastTime = -1,
     lastFrame = performance.now(),
@@ -241,22 +234,12 @@ export function track(
           return;
         }
         const duration = performance.now() - t;
-        slow = duration > 210 ? slow + 1 : 0;
-        if (!reduced && slow >= 5) {
-          reduced = true;
-          onFrame(counter.lost());
-          await model.useLite();
-          if (closed) return;
-          lastFrame = performance.now();
-          frame = requestAnimationFrame(tick);
-          return;
-        }
         onFrame(
           duration > 550 || ratio !== video.videoWidth / video.videoHeight
             ? counter.lost()
             : counter.analyze(people, t, ratio),
         );
-        next = t + Math.max(42, duration);
+        next = t + Math.max(66, duration * 1.25);
       } else if (t - lastFrame > 900) {
         onFrame(counter.lost());
         lastFrame = t;

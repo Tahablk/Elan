@@ -83,6 +83,55 @@ const seat = { seated: true };
 const pulling: Region[] = ["back", "biceps", "grip"];
 export const extra: Exercise[] = [
   move(
+    "barbench",
+    "upper",
+    ["chest", "triceps", "shoulders"],
+    ["bench", "barbell"],
+    arms,
+    "Développé couché à la barre|Barbell bench press|ضغط الصدر بالبار على المقعد",
+    "Avec un partenaire à la parade et les sécurités réglées, pieds au sol, tenez la barre au-dessus du torse. Descendez lentement vers la poitrine sans rebond. Poussez vers le haut et reposez la barre sur ses supports à la fin.|With a spotter and safety arms set, plant your feet and hold the bar above your chest. Lower slowly toward the chest without bouncing. Press back up and rack the bar when done.|مع مساعد وحواجز أمان مضبوطة ثبت القدمين وأمسك البار فوق الصدر. اخفضه ببطء نحو الصدر دون ارتداد. ادفعه للأعلى وأعده إلى الحامل عند الانتهاء.",
+    {
+      ...advanced,
+      totalLoad: true,
+      tracking: {
+        pose: "barbench",
+        view: "side",
+        joints: [11, 13, 15],
+        start: 145,
+        travel: -56,
+      },
+    },
+  ),
+  move(
+    "dbbench",
+    "upper",
+    ["chest", "triceps", "shoulders"],
+    ["bench", "dumbbell"],
+    arms,
+    "Développé couché avec haltères|Dumbbell bench press|ضغط الصدر بالدمبل على المقعد",
+    "Allongez-vous sur un banc plat, pieds au sol, mains au-dessus de la poitrine. Descendez lentement de chaque côté sans forcer les épaules. Poussez vers le haut en gardant les poignets droits.|Lie on a flat bench with feet planted and hands over your chest. Lower slowly to either side within a comfortable range. Press up keeping your wrists straight.|استلق على مقعد مسطح وثبت القدمين وارفع يديك فوق الصدر. اخفضهما ببطء على الجانبين في نطاق مريح. ادفع للأعلى مع الحفاظ على استقامة المعصمين.",
+    load,
+  ),
+  move(
+    "cablepress",
+    "upper",
+    ["chest", "triceps", "shoulders"],
+    ["chestcable"],
+    arms,
+    "Développé à la double poulie|Standing cable chest press|ضغط الصدر بالكابل المزدوج",
+    "Poulies à hauteur de poitrine, un pied devant, poignées près du torse. Poussez les deux mains devant vous sans basculer le buste. Ramenez doucement les poignées.|Set both pulleys at chest height, stagger your feet and hold the handles by your chest. Press both hands forward with your torso still. Bring the handles back slowly.|اضبط البكرتين على مستوى الصدر وقدم قدما وامسك المقبضين قرب الصدر. ادفع اليدين إلى الأمام بثبات الجذع. أعد المقبضين ببطء.",
+    {
+      totalLoad: true,
+      tracking: {
+        pose: "cablepress",
+        view: "side",
+        joints: [11, 13, 15],
+        start: 105,
+        travel: 60,
+      },
+    },
+  ),
+  move(
     "sidelean",
     "core",
     ["sides"],

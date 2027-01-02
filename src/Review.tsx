@@ -1,5 +1,6 @@
 import { checkRegion, saveAnswer, recordCheck } from "./assessment";
-import { Anatomy } from "./Anatomy";
+import { muscleLevels } from "./muscleLevels";
+import { Anatomy, LevelKey } from "./Anatomy";
 import { AssessmentButton } from "./Assessment";
 import { useState } from "react";
 import {
@@ -361,6 +362,7 @@ export function Strength({
   );
   const inRegion = (id: string, r: Region) =>
     exercise(id)?.regions?.includes(r);
+  const activity = muscleLevels(data, today);
   const volume = (r: Region) =>
     work.filter((s) => inRegion(s.exercise, r)).length;
   const tests = ["floorpress", "row", "squat", "hinge"].filter(
@@ -376,22 +378,11 @@ export function Strength({
         <h2>{t("Carte musculaire|Muscle map|خريطة العضلات")}</h2>
         <small>
           {t(
-            "Séries de force cette semaine · touchez une zone|Strength sets this week · tap a region|مجموعات القوة هذا الأسبوع · اختر منطقة",
+            "Touchez une zone pour voir les séries de cette semaine.|Tap an area to see this week’s sets.|المس منطقة لعرض مجموعات هذا الأسبوع.",
           )}
         </small>
-        <Anatomy region={region} select={select} score={volume} />
-        <div className="legend">
-          {[0, 1, 4].map((n, i) => (
-            <span key={n}>
-              <i style={{ background: ["#b3c9c1", "#42a58b", "#08594f"][i] }} />
-              {["0", "1–3", "4+"][i]}
-            </span>
-          ))}
-          <span>
-            <i style={{ background: "#bd581c" }} />
-            {t("Sélection|Selected|المحدد")}
-          </span>
-        </div>
+        <Anatomy region={region} select={select} score={(r) => activity[r]} />
+        <LevelKey />
         <div className="row wrap">
           <select
             aria-label={t("Muscle|Muscle|عضلة")}

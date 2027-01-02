@@ -123,6 +123,7 @@ try {
   }, image);
   await button("Tester la caméra").click();
   await button("Activer la caméra").click();
+  await button("Plein écran").tap();
   const state = (s) =>
     page.locator('.cameraStage.expanded[data-state="' + s + '"]');
   await state("setup").locator(".poseGuide.centered").waitFor();
@@ -230,6 +231,12 @@ try {
     });
   });
   await button("Démarrer avec caméra").tap();
+  await page
+    .locator('.cameraStage:not(.expanded)[data-state="ready"]')
+    .waitFor({ timeout: 20000 });
+  await check("inline camera");
+  await page.screenshot({ path: "/tmp/elan-inline-camera.png" });
+  await button("Plein écran").tap();
   await state("ready").locator(".liveSkeleton").waitFor({ timeout: 20000 });
   await checkFrame(390, 844);
   await button("Pause").tap();

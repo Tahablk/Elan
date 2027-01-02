@@ -1,10 +1,10 @@
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import type { Point } from "./movement";
-export async function estimator(lite = false) {
+export async function estimator() {
   const files = await FilesetResolver.forVisionTasks("/pose/wasm");
-  const make = (delegate: "CPU" | "GPU", variant: string) =>
+  const make = (delegate: "CPU" | "GPU") =>
     PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: `/pose/${variant}.task`, delegate },
+      baseOptions: { modelAssetPath: "/pose/lite.task", delegate },
       runningMode: "VIDEO",
       numPoses: 2,
       minTrackingConfidence: 0.65,
@@ -24,15 +24,10 @@ export async function estimator(lite = false) {
       fast!.getParameter(info.UNMASKED_RENDERER_WEBGL),
     );
   fast?.getExtension("WEBGL_lose_context")?.loseContext();
-  const load = (variant: string) =>
-    fast && !software
-      ? make("GPU", variant).catch(() => make("CPU", variant))
-      : make("CPU", variant);
   const model =
-    lite ||
-    (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency < 4)
-      ? await load("lite")
-      : await load("full").catch(() => load("lite"));
+    fast && !software
+      ? await make("GPU").catch(() => make("CPU"))
+      : await make("CPU");
   function detect(
     video: HTMLVideoElement | HTMLCanvasElement | ImageBitmap,
     t: number,

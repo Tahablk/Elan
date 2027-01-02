@@ -2222,7 +2222,7 @@ main.access {
   cursor: pointer;
 }
 .anatomy path[stroke]:hover {
-  fill: #b85a20;
+  stroke: #112f32;
 }
 .legend {
   display: flex;
@@ -2395,7 +2395,7 @@ dialog progress {
   color: white;
 }
 
-.cameraControls .lensControl {
+.cameraStage .lensControl {
   pointer-events: auto;
   position: absolute;
   inset-inline-end: calc(
@@ -2415,7 +2415,7 @@ dialog progress {
 .lensControl:focus-within {
   outline: 3px solid white;
 }
-.cameraControls .lensPicker {
+.cameraStage .lensPicker {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2677,4 +2677,149 @@ dialog progress {
   .levelDetail select {
     font-size: 0.9rem;
   }
+}
+
+.inlineCameraTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.inlineCameraTools .cameraTools {
+  flex: 1;
+  flex-direction: row;
+  gap: 6px;
+}
+.inlineCameraTools .cameraTools button {
+  flex: 1;
+  padding: 7px 5px;
+  gap: 5px;
+  min-height: 46px;
+  color: var(--teal);
+  background: var(--pale);
+  line-height: 1.15;
+}
+.inlineCameraTools .cameraTools .expandCamera {
+  flex: 1.2;
+  background: var(--teal);
+  color: white;
+}
+.inlineCameraTools .lensControl {
+  position: relative;
+  inset: auto;
+  width: 48px;
+  color: var(--teal);
+  background: var(--pale);
+}
+.inlineCameraTools .lensControl:focus-within {
+  outline-color: var(--teal);
+}
+@media (max-width: 365px) {
+  .inlineCameraTools .cameraTools:has(.switchCamera) button {
+    flex-direction: column;
+  }
+}
+
+.venueChoice {
+  display: flex;
+  background: #e9efeb;
+  padding: 4px;
+  border-radius: 17px;
+  gap: 4px;
+  max-width: 440px;
+}
+main > .venueChoice {
+  margin-bottom: 16px;
+}
+.venueChoice button {
+  flex: 1;
+  min-height: 44px;
+  padding: 7px;
+  line-height: 1.2;
+  gap: 7px;
+}
+.venueChoice [aria-pressed="true"] {
+  color: white;
+  background: var(--teal);
+  box-shadow: 0 2px 6px #0e453319;
+}
+.levelKey {
+  font-size: 0.875rem;
+}
+.levelKey summary,
+.levelKey div,
+.levelKey span,
+.levelName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.levelKey summary {
+  min-height: 44px;
+  justify-content: space-between;
+  font-weight: 720;
+  list-style: none;
+}
+.levelKey summary::-webkit-details-marker {
+  display: none;
+}
+.levelKey summary span:first-child::after {
+  content: " ⌄";
+  color: var(--teal);
+}
+.levelKey[open] summary span:first-child::after {
+  content: " ⌃";
+}
+.levelKey div {
+  gap: 9px 14px;
+  padding-bottom: 14px;
+}
+.levelKey p {
+  margin: 4px 0 10px;
+}
+.levelName {
+  font-weight: 760;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+.levelMark {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+.levelMark.diamond {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  box-shadow:
+    inset 3px 3px 0 #ffffff60,
+    inset -3px -3px 0 #00569566;
+  margin-inline: 1px;
+}
+@media (max-width: 400px) {
+  .levelKey summary,
+  .levelKey span {
+    gap: 4px;
+  }
+  .levelKey {
+    font-size: 0.81rem;
+  }
+  .levelName {
+    font-size: 0.88rem;
+  }
+}
+
+.muscleDashboard .coverage {
+  min-height: 44px;
+  padding: 6px 9px;
+  gap: 5px;
+  border-radius: 14px;
+}
+.muscleDashboard > .row {
+  flex-wrap: wrap;
+  gap: 4px;
 }

@@ -7,6 +7,10 @@ const standing =
 const sitting =
   "Assis de profil, genoux pliés et pieds au sol.|Sit sideways with knees bent and feet down.|اجلس جانبياً واثن ركبتيك وضع القدمين على الأرض.";
 export const startHints: Record<StartPose, string> = {
+  barbench:
+    "De profil, allongé sur le banc, mains au-dessus de la poitrine.|Side view, lie on the bench with hands above your chest.|استلق على المقعد من الجانب واليدان فوق الصدر.",
+  cablepress:
+    "De profil, buste droit et poignées près de la poitrine.|Side view, chest upright, handles near your chest.|من الجانب، الجذع مستقيم والمقبضان قرب الصدر.",
   curl: armsDown,
   band: armsDown,
   raise: armsDown,
@@ -97,6 +101,35 @@ const leaning: Figure = {
 };
 function figure(id: StartPose, sit: boolean): Figure {
   switch (id) {
+    case "barbench":
+      return {
+        head: [24, 71],
+        body: "M46 72H129",
+        arms: "M49 71L49 43V15",
+        legs: "M129 72H172V111H192",
+        props: "M10 85H143M26 85V115M127 85V115",
+        marks: [
+          [49, 71],
+          [49, 43],
+          [49, 15],
+        ],
+      };
+    case "cablepress":
+      return {
+        ...(sit ? seated : upright),
+        arms: sit ? "M45 51L39 81L66 68" : "M68 46L62 76L89 63",
+        marks: sit
+          ? [
+              [45, 51],
+              [39, 81],
+              [66, 68],
+            ]
+          : [
+              [68, 46],
+              [62, 76],
+              [89, 63],
+            ],
+      };
     case "curl":
       return sit
         ? {
@@ -271,7 +304,7 @@ export function PoseGuide({
   center: boolean;
 }) {
   const ref = figure(pose, seated);
-  const floor = pose === "pushup" || pose === "bridge";
+  const floor = pose === "pushup" || pose === "bridge" || pose === "barbench";
   const face =
     pose === "sidelean" ||
     pose === "press" ||

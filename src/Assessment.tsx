@@ -4,6 +4,7 @@ import { type CheckResult, teen, older, week, key } from "./data";
 import { muscles, type Region } from "./more";
 import {
   profileNote,
+  loadNote,
   eligible,
   exercise,
   plan,
@@ -46,7 +47,7 @@ export function AssessmentButton({ onApplied }: { onApplied: () => void }) {
           )}
           <small>
             {t(
-              "Mon programme personnalisé|My personalized plan|برنامجي الشخصي",
+              "Tester tout le corps et créer mon programme|Test the whole body and create my plan|اختبار الجسم بالكامل وإنشاء برنامجي",
             )}
           </small>
         </span>
@@ -242,6 +243,18 @@ export function Assessment({
               "Vérifier mon matériel et mes limites|Check equipment and limitations|مراجعة المعدات والقيود",
             )}
           </button>
+          {groups.length < Object.keys(muscles).length && (
+            <small>
+              {t(
+                "Zones sans mouvement compatible|Areas without a compatible exercise|مناطق بلا تمرين متوافق",
+              )}{" "}
+              ·{" "}
+              {Object.entries(muscles)
+                .filter(([id]) => !groups.some((g) => g.region === id))
+                .map(([, name]) => t(name))
+                .join(" · ")}
+            </small>
+          )}
           {!groups.length ? (
             <p>
               {t(
@@ -509,6 +522,7 @@ function Step({
               )}
             </small>
           )}
+          {loadNote(ex) && <small>{t(loadNote(ex)!)}</small>}
           {!manual && weighted && (
             <>
               {!ex.totalLoad && (

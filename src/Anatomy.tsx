@@ -1,3 +1,4 @@
+import { tiers } from "./muscleLevels";
 import { muscles, type Region } from "./more";
 import { useApp } from "./ui";
 // One half of the anatomy, mirrored around the midline.
@@ -65,20 +66,16 @@ export function Anatomy({
                   <path
                     key={r}
                     d={path}
-                    fill={
-                      region === r
-                        ? "#bd581c"
-                        : n >= 4
-                          ? "#08594f"
-                          : n
-                            ? "#42a58b"
-                            : "#b3c9c1"
-                    }
-                    stroke="white"
-                    strokeWidth=".8"
+                    data-muscle={r}
+                    data-level={n}
+                    fill={tiers[n].color}
+                    stroke={region === r ? "#112f32" : "white"}
+                    strokeWidth={region === r ? "1.65" : ".8"}
                     onClick={() => select(r)}
                   >
-                    <title>{t(muscles[r])}</title>
+                    <title>
+                      {t(muscles[r])} · {t(tiers[n].name)}
+                    </title>
                   </path>
                 );
               })}
@@ -87,5 +84,44 @@ export function Anatomy({
         </svg>
       ))}
     </div>
+  );
+}
+
+export function LevelMark({ level }: { level: number }) {
+  return (
+    <i
+      className={level === 4 ? "levelMark diamond" : "levelMark"}
+      style={{ background: tiers[level].color }}
+      aria-hidden="true"
+    />
+  );
+}
+export function LevelKey() {
+  const { t, num } = useApp();
+  return (
+    <details className="levelKey">
+      <summary>
+        <span>{t("Semaines actives|Active weeks|أسابيع النشاط")}</span>
+        {tiers.map((tier, n) => (
+          <span key={n} title={t(tier.name)}>
+            <LevelMark level={n} />
+            {num(n)}
+          </span>
+        ))}
+      </summary>
+      <p>
+        {t(
+          "Sur les 28 derniers jours, chaque période de 7 jours avec un test ou une série de renforcement compte une fois par zone. La couleur indique la régularité. Le test indique les répétitions et la charge.|Over the last 28 days, each 7-day period with a test or strength set counts once per area. Color shows consistency. Tests show reps and load.|خلال آخر ٢٨ يوما تحتسب كل فترة من ٧ أيام فيها اختبار أو مجموعة تقوية مرة واحدة لكل منطقة. يوضح اللون الانتظام ويبين الاختبار التكرارات والوزن.",
+        )}
+      </p>
+      <div>
+        {tiers.map((tier, n) => (
+          <span key={n}>
+            <LevelMark level={n} />
+            {num(n)} · {t(tier.name)}
+          </span>
+        ))}
+      </div>
+    </details>
   );
 }

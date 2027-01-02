@@ -42,7 +42,7 @@ const movements: Record<Region, string[]> = {
   lumbar: ["hinge", "sithinge", "barrdl", "barrow"],
 };
 const alternatives: Partial<Record<Region, string[]>> = {
-  chest: ["chestmachine"],
+  chest: ["chestmachine", "dbbench", "cablepress", "barbench"],
   quads: ["legpress", "legextension"],
   back: ["rowmachine", "pulldown"],
   shoulders: ["shouldermachine"],

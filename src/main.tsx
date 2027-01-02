@@ -30,7 +30,7 @@ import { api, Context, Languages, Modal, useApp, type State } from "./ui";
 import { key, week, type Data } from "./data";
 import { goals, plan } from "./library";
 import { Family } from "./Family";
-import { Training, Progress } from "./Training";
+import { Training, Progress, VenueChoice } from "./Training";
 import { Coach } from "./Coach";
 import { CameraCheck } from "./CameraView";
 import { Access } from "./Access";
@@ -277,8 +277,9 @@ function Shell() {
                 )}
               </a>
             )}
+            <VenueChoice />
             <div className="homeFocus">
-              <MuscleDashboard />
+              <MuscleDashboard onApplied={() => move(1, today)} />
               <section className="hero">
                 <div className="heroText">
                   <span className="badge">

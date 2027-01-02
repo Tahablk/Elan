@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { Modal, privacy, safety, useApp } from "./ui";
 import { key, tr, teen, schema, type Workout } from "./data";
-import { exercise, gear, profileNote, prescription } from "./library";
+import { exercise, gear, loadNote, profileNote, prescription } from "./library";
 import { Demo } from "./Demo";
 import { startHints } from "./PoseGuide";
 import { CameraView, guidance, guideNote } from "./CameraView";
@@ -68,6 +68,7 @@ export function WorkoutScreen({
     [load, weight] = useState(0);
   const [returnTo, setReturnTo] = useState<Stage>();
   const [range, setRange] = useState(p.range);
+  const [fullCamera, setFullCamera] = useState(false);
   const [lens, setLens] = useState<Lens>("user");
   const [discard, askDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -439,13 +440,7 @@ export function WorkoutScreen({
         <>
           <Demo id={ex.id} weighted={weighted} />
           {teen(p) && <strong>{t(profileNote(p))}</strong>}
-          {withLoad && !ex.gear.includes("barbell") && (
-            <small>
-              {t(
-                "Réglez la machine avec un encadrant. Notez le poids affiché sur cette machine.|Ask a coach to check the setup. Log the weight shown on this machine.|اطلب من مدرب ضبط الجهاز وسجّل الوزن الظاهر عليه.",
-              )}
-            </small>
-          )}
+          {loadNote(ex) && <small>{t(loadNote(ex)!)}</small>}
           {ex.optionalWeights &&
             !p.limits.includes("arm") &&
             p.gear.includes("dumbbell") && (
@@ -658,6 +653,8 @@ export function WorkoutScreen({
         <>
           {cam && live && tracking && (
             <CameraView
+              startExpanded={fullCamera}
+              onExpand={setFullCamera}
               range={range}
               lens={lens}
               onLensChange={setLens}

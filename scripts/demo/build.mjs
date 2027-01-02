@@ -14,6 +14,9 @@ execFileSync("g++", [
 ]);
 const sheet = process.argv.includes("--proof");
 const more = [
+  "barbench",
+  "dbbench",
+  "cablepress",
   "sidelean",
   "sithinge",
   "kneesin",
@@ -90,6 +93,7 @@ const names = [
   "curl-seat",
 ];
 const canLoad = [
+  "dbbench",
   "floorpress",
   "closepress",
   "hammer",

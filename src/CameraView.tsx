@@ -63,6 +63,8 @@ export const guidance = {
 };
 type Props = {
   range?: number;
+  startExpanded?: boolean;
+  onExpand?: (expanded: boolean) => void;
   lens: Lens;
   onLensChange: (lens: Lens) => void;
   config: Tracking;
@@ -84,33 +86,50 @@ const chosenLenses: Partial<Record<Lens, string>> = {};
 export function CameraView(props: Props) {
   const { p, t } = useApp();
   const video = useRef<HTMLVideoElement>(null);
-  const [expanded, expand] = useState(
-    () => matchMedia("(max-width: 880px), (pointer:coarse)").matches,
-  );
+  const [expanded, setExpanded] = useState(props.startExpanded ?? false);
+  const preference = props.onExpand;
   const { lens, onLensChange } = props;
   const stage = useRef<HTMLDivElement>(null);
   const [sourceRatio, setSourceRatio] = useState(4 / 3);
-  // Keep the entire camera UI together in fullscreen. Using video fullscreen
-  // alone would hide the pose diagram and the controls on mobile.
+  // Keep one live video and counter. The whole stage can fill the viewport
+  // even where native fullscreen is restricted to video playback.
   useLayoutEffect(() => {
     const el = stage.current;
+    if (!el || !expanded) return;
+    const dialog = el.closest("dialog");
+    let entered = false;
+    const minimize = () => {
+      setExpanded(false);
+      preference?.(false);
+    };
+    const cancel = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      minimize();
+    };
+    const sync = () => {
+      if (document.fullscreenElement === el) entered = true;
+      else if (entered) minimize();
+    };
+    dialog?.addEventListener("cancel", cancel);
+    document.addEventListener("fullscreenchange", sync);
     if (
-      !expanded ||
-      !el ||
-      !el.requestFullscreen ||
-      !document.fullscreenEnabled ||
-      document.fullscreenElement ||
-      !navigator.userActivation?.isActive
-    )
-      return;
-    void el.requestFullscreen({ navigationUI: "hide" }).catch(() => {
-      // Some mobile browsers allow only the viewport-sized inline preview.
-    });
+      document.fullscreenEnabled &&
+      el.requestFullscreen &&
+      !document.fullscreenElement &&
+      navigator.userActivation?.isActive
+    ) {
+      void el.requestFullscreen({ navigationUI: "hide" }).catch(() => {
+        /* viewport fallback */
+      });
+    }
     return () => {
+      dialog?.removeEventListener("cancel", cancel);
+      document.removeEventListener("fullscreenchange", sync);
       if (document.fullscreenElement === el)
         void document.exitFullscreen().catch(() => {});
     };
-  }, [expanded]);
+  }, [expanded, preference]);
   const [cameras, devices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, selectCamera] = useState(chosenLenses[lens] ?? "");
   const multiple = cameras.length > 1;
@@ -197,12 +216,83 @@ export function CameraView(props: Props) {
   const toggleLabel = t(
     expanded ? "Réduire|Minimize|تصغير" : "Plein écran|Full screen|ملء الشاشة",
   );
+  const tools = (
+    <div className="cameraTools">
+      <button
+        className="expandCamera"
+        aria-pressed={expanded}
+        onClick={() => {
+          preference?.(!expanded);
+          setExpanded(!expanded);
+        }}
+        aria-label={t(
+          expanded
+            ? "Réduire la caméra|Minimize camera|تصغير الكاميرا"
+            : "Plein écran|Full screen|ملء الشاشة",
+        )}
+      >
+        {expanded ? <Minimize2 /> : <Maximize2 />}
+        {toggleLabel}
+      </button>
+      {multiple && (
+        <button
+          className="switchCamera"
+          onClick={() => {
+            selectCamera(
+              chosenLenses[lens === "user" ? "environment" : "user"] ?? "",
+            );
+            onLensChange(lens === "user" ? "environment" : "user");
+          }}
+          aria-label={t("Changer de caméra|Switch camera|تبديل الكاميرا")}
+        >
+          <SwitchCamera />
+          {t("Changer|Switch|تبديل")}
+        </button>
+      )}
+    </div>
+  );
+  const lensPicker = lenses.length >= 2 && (
+    <div className="lensControl">
+      <Aperture size={21} aria-hidden="true" />
+      <ChevronDown size={16} aria-hidden="true" />
+      <select
+        className="lensPicker"
+        aria-label={t("Objectif|Camera lens|عدسة الكاميرا")}
+        value={deviceId}
+        onChange={(e) => {
+          const id = e.target.value;
+          const label = lenses.find((d) => d.deviceId === id)?.label ?? "";
+          const facing = /front|avant|selfie|vorder|أمامية/i.test(label)
+            ? "user"
+            : /back|rear|arrière|hinten|rück|خلفية|ultra[ -]?wide/i.test(label)
+              ? "environment"
+              : lens;
+          chosenLenses[facing] = id;
+          selectCamera(id);
+          if (facing !== lens) onLensChange(facing);
+        }}
+      >
+        <option value="">{t("Objectif auto|Auto lens|عدسة تلقائية")}</option>
+        {lenses.map((device, i) => (
+          <option key={device.deviceId} value={device.deviceId}>
+            {device.label || t("Caméra|Camera|الكاميرا") + " " + (i + 1)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
   return (
     <div
       ref={stage}
       className={expanded ? "cameraStage expanded" : "cameraStage"}
       data-state={status}
     >
+      {!expanded && (
+        <div className="inlineCameraTools">
+          {tools}
+          {lensPicker}
+        </div>
+      )}
       <div
         className="video"
         style={{
@@ -241,75 +331,9 @@ export function CameraView(props: Props) {
                 </div>
               )}
             </div>
-            <div className="cameraTools">
-              <button
-                className="expandCamera"
-                onClick={() => expand(!expanded)}
-                aria-label={t(
-                  expanded
-                    ? "Réduire la caméra|Minimize camera|تصغير الكاميرا"
-                    : "Plein écran|Full screen|ملء الشاشة",
-                )}
-              >
-                {expanded ? <Minimize2 /> : <Maximize2 />}
-                {toggleLabel}
-              </button>
-              {multiple && (
-                <button
-                  className="switchCamera"
-                  onClick={() => {
-                    selectCamera(
-                      chosenLenses[lens === "user" ? "environment" : "user"] ??
-                        "",
-                    );
-                    onLensChange(lens === "user" ? "environment" : "user");
-                  }}
-                  aria-label={t(
-                    "Changer de caméra|Switch camera|تبديل الكاميرا",
-                  )}
-                >
-                  <SwitchCamera />
-                  {t("Changer|Switch|تبديل")}
-                </button>
-              )}
-            </div>
+            {expanded && tools}
           </div>
-          {lenses.length >= 2 && (
-            <div className="lensControl">
-              <Aperture size={21} aria-hidden="true" />
-              <ChevronDown size={16} aria-hidden="true" />
-              <select
-                className="lensPicker"
-                aria-label={t("Objectif|Camera lens|عدسة الكاميرا")}
-                value={deviceId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  const label =
-                    lenses.find((d) => d.deviceId === id)?.label ?? "";
-                  const facing = /front|avant|selfie|vorder|أمامية/i.test(label)
-                    ? "user"
-                    : /back|rear|arrière|hinten|rück|خلفية|ultra[ -]?wide/i.test(
-                          label,
-                        )
-                      ? "environment"
-                      : lens;
-                  chosenLenses[facing] = id;
-                  selectCamera(id);
-                  if (facing !== lens) onLensChange(facing);
-                }}
-              >
-                <option value="">
-                  {t("Objectif auto|Auto lens|عدسة تلقائية")}
-                </option>
-                {lenses.map((device, i) => (
-                  <option key={device.deviceId} value={device.deviceId}>
-                    {device.label ||
-                      t("Caméra|Camera|الكاميرا") + " " + (i + 1)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          {expanded && lensPicker}
           <div className="cameraPrompt">
             {!props.framingOnly && (
               <PoseGuide
